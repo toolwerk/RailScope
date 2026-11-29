@@ -102,7 +102,7 @@ Marken ihrer jeweiligen Inhaber.
 
 ### Lizenz
 
-GNU General Public License v3.0 oder später – siehe [LICENSE](LICENSE). Copyright © 2026 Frank Staude.
+GNU General Public License v3.0 oder später – siehe [LICENSE](LICENSE). Copyright © 2026 Frank Neumann-Staude.
 
 ---
 
@@ -202,4 +202,4 @@ of their respective owners.
 
 ### Licence
 
-GNU General Public License v3.0 or later – see [LICENSE](LICENSE). Copyright © 2026 Frank Staude.
+GNU General Public License v3.0 or later – see [LICENSE](LICENSE). Copyright © 2026 Frank Neumann-Staude.
