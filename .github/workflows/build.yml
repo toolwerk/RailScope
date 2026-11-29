@@ -5,6 +5,15 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
+  # a release published on GitHub gets the exe attached
+  release:
+    types: [published]
+  # by hand: attach the exe to an existing release ("Run workflow", tag e.g. v0.2.9)
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, e.g. v0.2.9'
+        required: true
 
 permissions:
   contents: write
@@ -29,9 +38,9 @@ jobs:
         with:
           name: RailScope
           path: dist/RailScope.exe
-      - name: release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: attach exe to the release
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'release' || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.event.release.tag_name || inputs.tag || github.ref_name }}
           files: dist/RailScope.exe
-          generate_release_notes: true
