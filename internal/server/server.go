@@ -59,9 +59,12 @@ type Server struct {
 	Jobs    *jobs.Runner
 	lastMu  sync.Mutex
 	last    track.View
-	seenMu  sync.Mutex
-	seen    time.Time // last request from the window
-	bye     time.Time // window said goodbye (closed or reloading)
+	// self-update (set by main)
+	UpdateAvailable func() bool
+	ApplyUpdate     func() error
+	seenMu          sync.Mutex
+	seen            time.Time // last request from the window
+	bye             time.Time // window said goodbye (closed or reloading)
 }
 
 // Idle reports whether the window has gone: it said goodbye and did not come back
@@ -168,6 +171,17 @@ func (s *Server) Handler() http.Handler {
 	web, _ := fs.Sub(webFS, "web")
 	mux.Handle("/", http.FileServer(http.FS(web)))
 
+	mux.HandleFunc("/api/update", func(w http.ResponseWriter, r *http.Request) {
+		if s.ApplyUpdate == nil {
+			writeJSON(w, map[string]any{"ok": false})
+			return
+		}
+		err := s.ApplyUpdate()
+		writeJSON(w, map[string]any{"ok": err == nil, "error": errStr(err)})
+		if err == nil {
+			go func() { time.Sleep(300 * time.Millisecond); os.Exit(0) }()
+		}
+	})
 	mux.HandleFunc("/api/bye", func(w http.ResponseWriter, r *http.Request) {
 		s.seenMu.Lock()
 		s.bye = time.Now()
@@ -182,7 +196,8 @@ func (s *Server) Handler() http.Handler {
 				pos = map[string]any{"line": l.ID, "km": km}
 			}
 		}
-		writeJSON(w, map[string]any{"view": v, "pos": pos, "reports": len(s.Reports.List()), "sim": s.Sim.ID(),
+		upd := s.UpdateAvailable != nil && s.UpdateAvailable()
+		writeJSON(w, map[string]any{"view": v, "pos": pos, "update": upd, "reports": len(s.Reports.List()), "sim": s.Sim.ID(),
 			"drive": s.Driver.Status(), "job": s.Jobs.Current()})
 	})
 	mux.HandleFunc("/api/config", func(w http.ResponseWriter, r *http.Request) {

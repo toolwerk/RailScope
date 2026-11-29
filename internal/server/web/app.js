@@ -129,6 +129,7 @@ async function poll() {
   let d;
   try { d = await (await fetch('/api/state')).json(); } catch (e) { document.getElementById('st').textContent = t('status.offline'); return; }
   const v = d.view;
+  document.getElementById('update').hidden = !d.update;
   showDrive(d.drive, d.job, d.pos);
   if (d.reports !== nRep) { nRep = d.reports; loadReports(); }
   const st = document.getElementById('st');
@@ -312,3 +313,9 @@ photoLayer.on('add', async () => {
       .on('click', () => window.open('/userphotos/' + encodeURIComponent(p.file))).addTo(photoLayer);
   }
 });
+
+$('updbtn').onclick = async () => {
+  $('updbtn').disabled = true;
+  await fetch('/api/update').catch(() => {});
+  setTimeout(() => location.reload(), 4000);
+};

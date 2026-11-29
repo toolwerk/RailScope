@@ -36,9 +36,16 @@ func main() {
 	simID := flag.String("sim", "", "simulator adapter (overrides config): "+fmt.Sprint(sim.Available()))
 	port := flag.Int("port", 0, "port (overrides config)")
 	noBrowser := flag.Bool("nobrowser", false, "do not open the browser")
+	restarted := flag.Bool("restarted", false, "internal: started by an update, the window is already open")
 	flag.Parse()
 	log.SetFlags(log.Ldate | log.Ltime)
 	winapi.Init()
+	if updateAvailable() && !*noBrowser { // started by the user while an update is waiting
+		if applyUpdate(os.Args[1:]...) == nil {
+			return
+		}
+	}
+	go cleanupOld()
 	// no console window: log into data\railscope.log, show fatal errors in a dialog
 	os.MkdirAll(filepath.Join(*base, "data"), 0o755)
 	if lf, err := os.OpenFile(filepath.Join(*base, "data", "railscope.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
@@ -132,7 +139,13 @@ func main() {
 	addr := fmt.Sprintf("127.0.0.1:%d", cfg.Port)
 	url := "http://" + addr + "/"
 	profile := filepath.Join(*base, "data", "window")
-	ln, err := net.Listen("tcp", addr)
+	var ln net.Listener
+	for i := 0; i < 20; i++ { // after an update the old instance may still hold the port for a moment
+		if ln, err = net.Listen("tcp", addr); err == nil || !*restarted {
+			break
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
 	if err != nil { // already running: just open another window onto it
 		if _, err2 := http.Get(url + "api/config"); err2 == nil {
 			winapi.AppWindow(url, profile+"2", 1600, 1000)
@@ -147,7 +160,11 @@ func main() {
 	}
 	// Edge may hand the window over to another process at once, so the window's
 	// own requests tell us whether it is still open.
-	go winapi.AppWindow(url, profile, 1600, 1000)
+	srv.UpdateAvailable = updateAvailable
+	srv.ApplyUpdate = func() error { return applyUpdate("-restarted") }
+	if !*restarted {
+		go winapi.AppWindow(url, profile, 1600, 1000)
+	}
 	for !srv.Idle() {
 		time.Sleep(time.Second)
 	}

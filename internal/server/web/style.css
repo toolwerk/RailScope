@@ -43,3 +43,4 @@ button.stop { background: #c00; color: #fff; border: 1px solid #900; }
 .cam.own { border-bottom-color: #a0f; }
 .leaflet-container.picking { cursor: crosshair; }
 .r button.go { float: right; font-size: 12px; padding: 1px 8px; }
+#update { background: #fff3c4; }

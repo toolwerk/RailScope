@@ -98,5 +98,7 @@
   "pos.km": "km",
   "report.drive": "Hinfahren",
   "report.drive_hint": "Mit der Fahrautomatik zu dieser Meldung fahren (Tempo aus „Fahrautomatik“)",
-  "report.not_on_line": "Diese Meldung liegt nicht an einer bekannten Strecke."
+  "report.not_on_line": "Diese Meldung liegt nicht an einer bekannten Strecke.",
+  "update.button": "Neue Version – jetzt neu starten",
+  "update.hint": "RailScope startet neu, das Fenster bleibt offen."
 }
