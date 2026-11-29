@@ -1,13 +1,18 @@
-# Route data / Streckendaten
+# Streckendaten
 
-Each sub-folder is one route: `route.json` plus one GeoJSON file (WGS84) per layer.
+**Deutsch** · [English](README.en.md)
+
+Jeder Unterordner ist eine Strecke: `route.json` und je Ebene eine GeoJSON-Datei (WGS84).
 
 ```json
 { "name": "Test Wicklesgreuth-Windsbach", "layers": ["tracks", "roads", "buildings", "platforms", "ponds", "markers", "axis"] }
 ```
 
-Known layer names: `tracks`, `roads`, `buildings`, `platforms`, `furniture`, `ponds`, `catenary`, `crossings`, `markers`, `axis`.
-`axis` holds points along the line with the chainage in metres (property `s`); it is also used by the demo simulator.
+Bekannte Ebenen: `tracks`, `roads`, `buildings`, `platforms`, `furniture`, `ponds`, `catenary`, `crossings`, `markers`,
+`axis`.
 
-Jeder Unterordner ist eine Strecke: `route.json` und je Ebene eine GeoJSON-Datei (WGS84).
-`tools/export_tsc_route.py` erzeugt sie aus dem Bauprozess unserer TS-Classic-Strecke.
+- `axis` enthält Punkte entlang jeder Strecke mit den Eigenschaften `line` (z. B. `"5253"`) und `km` (Kilometrierung);
+  Fahrautomatik, Prüffahrt und der Demo-Simulator brauchen sie.
+- `markers` sind die Haltepunkte (Linien entlang der Bahnsteigkante, Eigenschaft `name`); sie füllen die Halt-Listen.
+
+[`tools/export_tsc_route.py`](../tools/export_tsc_route.py) ist ein Beispiel-Exporter aus dem Streckenbau des Autors.

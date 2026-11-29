@@ -1,11 +1,10 @@
-# Jobs / Aufträge
+# Aufträge
 
-RailScope executes jobs: JSON files placed in `data\jobs\inbox\`. The user interface creates the same files, so any
-other program (or an AI assistant with file access) can drive RailScope. Results go to `data\jobs\done\<id>\`:
-`job.json` (the job), `result.json` (status, log, screenshots) and the JPEG files.
+**Deutsch** · [English](JOBS.en.md)
 
-Aufträge sind JSON-Dateien in `data\jobs\inbox\`. Die Oberfläche legt dieselben Dateien an; jedes andere Programm kann
-RailScope so steuern. Ergebnisse: `data\jobs\done\<id>\` mit `job.json`, `result.json` und den Bildern.
+RailScope führt Aufträge aus: JSON-Dateien im Ordner `data\jobs\inbox\`. Die Oberfläche legt dieselben Dateien an,
+deshalb kann jedes andere Programm – auch ein KI-Assistent mit Dateizugriff – RailScope so steuern. Die Ergebnisse
+landen in `data\jobs\done\<id>\`: `job.json` (der Auftrag), `result.json` (Status, Protokoll, Bilder) und die Bilddateien.
 
 ```json
 {
@@ -22,29 +21,32 @@ RailScope so steuern. Ergebnisse: `data\jobs\done\<id>\` mit `job.json`, `result
 }
 ```
 
-| op | fields | |
+| op | Felder | |
 |---|---|---|
-| `drive_to` | `line`, `km`, `speed` (km/h) | drive the train front to the chainage and stop; `line` empty = nearest line |
-| `stop` | | stop driving, apply the brake |
-| `wait` | `seconds` | |
-| `camera` | `view` | `cab`, `external`, `rear`, `trackside`, `passenger`, `coupling`, `yard`, `free`, `headout` (keys in `config.json` → `camera.views`) |
-| `screenshot` | `name`, `screen`, `window`, `size` | capture the simulator window (`screen: true` = whole desktop; `window: "RailScope"` = another window by title, saved as PNG; `size: [w, h]` resizes that window first) |
-| `map` | `ui`, `seconds` | set the map view in the RailScope window, then wait (default 4 s for the tiles) – see below |
-| `report` | `note` | create a report like the PAUSE key |
-| `set` | `control`, `value` | move a lever of the loco (names: see "Loco controls" in the UI) |
-| `survey` | `line`, `from`, `to`, `every` (m), `speed`, `views` | stop every `every` metres and take a screenshot per view |
+| `drive_to` | `line`, `km`, `speed` (km/h) | Zugspitze zum Kilometer fahren und anhalten; `line` leer = nächste Strecke; ein Ziel auf einer anderen Strecke wird über den Streckenwechsel erreicht |
+| `stop` | | Fahrt beenden, voll bremsen |
+| `wait` | `seconds` | warten |
+| `camera` | `view` | `cab`, `external`, `rear`, `trackside`, `passenger`, `coupling`, `yard`, `free`, `headout` (Tasten in `config.json` → `camera.views`) |
+| `screenshot` | `name`, `screen`, `window`, `size` | Simulatorfenster fotografieren (`screen: true` = ganzer Bildschirm; `window: "RailScope"` = anderes Fenster nach Titel, als PNG; `size: [b, h]` ändert vorher dessen Größe) |
+| `map` | `ui`, `seconds` | Kartenansicht im RailScope-Fenster setzen, dann warten (Standard 4 s für die Kacheln) – siehe unten |
+| `report` | `note` | Meldung anlegen wie mit der PAUSE-Taste |
+| `set` | `control`, `value` | Hebel der Lok stellen (Namen: „Hebel der Lok“ in der Oberfläche) |
+| `survey` | `line`, `from`, `to`, `every` (m), `speed`, `views` | alle `every` Meter halten und je Ansicht ein Bild machen |
 
-`ui` of the `map` step (all fields optional):
+`ui` des `map`-Schritts (alle Felder freiwillig):
 
 ```json
 { "view": [49.2983, 10.5785, 17], "base": "by_dop20", "compare": "osm", "ratio": 0.5, "follow": false,
   "layers": { "tracks": true, "platforms": true, "orm": false }, "open": ["drive", "survey"], "stop": "Neuendettelsau" }
 ```
 
-`base`/`compare`: `osm`, `by_webkarte`, `by_topo`, `by_dop`, `by_dop20`, `by_dop40`, `by_cir`, `by_hist` (`compare: ""` = off).
-`layers`: route layers (`tracks`, `roads`, `buildings`, …), overlays (`orm`, `labels`, `relief`, `contours`, `landuse`),
-`reports`, `trail`, `shots`, `photos`. `open`: panels by prefix (`drive`, `cam`, `survey`, `jobs`, `panel.compare`, `ctl`).
-The same object can be POSTed to `/api/ui`.
+- `base`/`compare`: `osm`, `by_webkarte`, `by_topo`, `by_dop`, `by_dop20`, `by_dop40`, `by_cir`, `by_hist` (`compare: ""` = aus).
+- `layers`: Ebenen der Strecke (`tracks`, `roads`, `buildings`, …), Zusatzebenen (`orm`, `labels`, `relief`, `contours`,
+  `landuse`), `reports`, `trail`, `shots`, `photos`.
+- `open`: Bereiche der Seitenleiste nach Anfang (`drive`, `cam`, `survey`, `jobs`, `panel.compare`, `ctl`).
+- Dasselbe Objekt lässt sich per POST an `/api/ui` schicken.
+
+[`docs/docs-screenshots.job.json`](docs/docs-screenshots.job.json) ist der Auftrag, der die Bilder der README gemacht hat.
 
 `result.json`:
 
@@ -53,8 +55,9 @@ The same object can be POSTed to `/api/ui`.
   "shots": [ { "name": "cab", "file": "cab.jpg", "view": "", "line": "5253", "km": 3.9212, "lat": 49.29, "lon": 10.76 } ] }
 ```
 
-`status`: `running`, `done`, `failed` (see `error`), `stopped`.
+`status`: `running`, `done`, `failed` (siehe `error`), `stopped`.
 
-Notes: the train must be on a line of the loaded route (`routes\<route>\axis.geojson`). Signals at danger stop the
-automation too – use a free-roam session without other trains for surveys. Camera switching sends keys to the
-simulator window, which comes to the front for that.
+Hinweise: Der Zug muss auf einer Strecke der geladenen Streckendaten stehen (`routes\<strecke>\axis.geojson`). Die
+Fahrautomatik beachtet keine Signale; eine Zugbeeinflussung der Lok (z. B. PZB) kann den Zug trotzdem anhalten – am
+besten in der freien Fahrt oder einem Prüf-Szenario ohne anderen Verkehr. Zum Umschalten der Kamera schickt RailScope
+Tasten an das Simulatorfenster, das dafür nach vorn kommt.

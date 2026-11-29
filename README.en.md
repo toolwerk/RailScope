@@ -24,7 +24,7 @@ train to given spots by itself and take screenshots there.
 - **Overlays**: OpenRailwayMap, hillshade, contour lines, actual land use (ALKIS), labels.
 - **Compare slider**: a second map right of the divider – e.g. aerial image against OSM, or today against 2010.
 - **Your own route data** as layers: tracks, roads, buildings, platforms, furniture, ponds, catenary masts, level
-  crossings, stops, chainage (GeoJSON, see [routes/README.md](routes/README.md)).
+  crossings, stops, chainage (GeoJSON, see [routes/README.en.md](routes/README.en.md)).
 - **Reports**: press PAUSE or SCROLL LOCK in the game (or “Report here”) to store position, game time, loco and a
   screenshot. Add a note, tick it off later – “Drive there” takes the train back to the spot.
 - **Driving automation**: pick a stop, enter a km or click on the map – RailScope drives the train front there and
@@ -34,7 +34,7 @@ train to given spots by itself and take screenshots there.
 - **Survey run**: drives along a section, stops every n metres and takes screenshots from the chosen views.
   The pictures appear as points on the map.
 - **Jobs**: every action is a JSON file in `data\jobs\inbox`. Other programs – including an AI assistant with file
-  access – can drive RailScope this way. See [JOBS.md](JOBS.md).
+  access – can drive RailScope this way. See [JOBS.en.md](JOBS.en.md).
 - **Your own photos**: JPEGs with GPS (e.g. from a phone) in `data\photos` appear on the map with viewing direction.
 - **Bilingual** (German, English); more languages via simple JSON files.
 - **Self-update**: if `RailScope.new.exe` lies next to the program, RailScope offers to restart into the new version.
@@ -89,7 +89,7 @@ Choose with `"sim"` in `config.json` or `RailScope.exe -sim demo`.
 
 The texts live in [`i18n/`](i18n/). For a new language copy `en.json` to `<code>.json` (e.g. `fr.json`), translate it
 and open a pull request – or, to try it out, put the file into an `i18n` folder next to the exe. See
-[CONTRIBUTING.md](CONTRIBUTING.md).
+[TRANSLATING.md](TRANSLATING.md).
 
 ## Building
 
@@ -98,6 +98,10 @@ Go ≥ 1.24, no other dependencies:
 ```sh
 ./build.sh            # creates dist/RailScope.exe (Windows, 64 bit), works on Linux/macOS too
 ```
+
+## Contributing
+
+Bugs, wishes, translations and more simulators: see [CONTRIBUTING.en.md](CONTRIBUTING.en.md).
 
 ## Map data and source licences
 

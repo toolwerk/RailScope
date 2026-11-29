@@ -89,7 +89,7 @@ Auswahl mit `"sim"` in `config.json` oder `RailScope.exe -sim demo`.
 
 Die Texte liegen in [`i18n/`](i18n/). Für eine neue Sprache `en.json` nach `<code>.json` kopieren (z. B. `fr.json`),
 übersetzen und einen Pull-Request schicken – oder die Datei zum Ausprobieren in einen Ordner `i18n` neben die exe
-legen. Mehr in [CONTRIBUTING.md](CONTRIBUTING.md).
+legen. Mehr in [TRANSLATING.md](TRANSLATING.md) (englisch).
 
 ## Selbst bauen
 
@@ -98,6 +98,10 @@ Go ≥ 1.24, keine weiteren Abhängigkeiten:
 ```sh
 ./build.sh            # erzeugt dist/RailScope.exe (Windows, 64 bit), auch unter Linux/macOS
 ```
+
+## Mitmachen
+
+Fehler, Wünsche, Übersetzungen und weitere Simulatoren: siehe [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Kartendaten und Lizenzen der Quellen
 
