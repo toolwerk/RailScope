@@ -28,3 +28,4 @@ button { font-size: 14px; padding: 4px 12px; }
 #handle { position: absolute; top: 50%; left: -14px; width: 26px; height: 26px; margin-top: -13px; border-radius: 50%;
   background: #fff; box-shadow: 0 0 4px #000; cursor: ew-resize; }
 .km { font: bold 10px sans-serif; color: #333; text-shadow: 0 0 3px #fff, 0 0 3px #fff; white-space: nowrap; }
+#loading { position: absolute; left: 60px; top: 10px; z-index: 900; background: #1f3b57; color: #fff; padding: 3px 10px; border-radius: 4px; display: none; font-size: 13px; }

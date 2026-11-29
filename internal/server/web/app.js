@@ -71,14 +71,21 @@ function buildLayerControl(routeInfo) {
   if (layerCtl) layerCtl.remove();
   const bases = {}, ovl = {};
   for (const k of Object.keys(BASES)) if (k !== 'by_hist') bases[t('layer.' + k)] = getBase(k);
-  for (const k of Object.keys(OVERLAYS)) ovl[t('layer.' + k)] = overlayInst[k] || (overlayInst[k] = OVERLAYS[k]());
+  for (const k of Object.keys(OVERLAYS)) ovl[t('layer.' + k)] = overlayInst[k] || (overlayInst[k] = trackLoading(OVERLAYS[k]()));
   if (routeInfo) for (const n of routeInfo.layers) ovl['🚆 ' + t('layer.' + n)] = routeLayer(n);
   ovl['⚑ ' + t('layer.reports')] = repLayer;
   ovl['〰 ' + t('layer.trail')] = trail;
   layerCtl = L.control.layers(bases, ovl, { collapsed: false }).addTo(map);
 }
 const baseInst = {};
-function getBase(k) { return baseInst[k] || (baseInst[k] = BASES[k]()); }
+let loadingN = 0;
+function trackLoading(l) {
+  l.on('loading', () => { loadingN++; showLoading(); });
+  l.on('load', () => { loadingN = Math.max(0, loadingN - 1); showLoading(); });
+  return l;
+}
+function showLoading() { document.getElementById('loading').style.display = loadingN > 0 ? 'block' : 'none'; }
+function getBase(k) { return baseInst[k] || (baseInst[k] = trackLoading(BASES[k]())); }
 
 // ---------------------------------------------------------------- compare slider ("swipe")
 map.createPane('compare').style.zIndex = 250;
@@ -96,7 +103,7 @@ function setCompare(k) {
   document.getElementById('histrow').hidden = k !== 'by_hist';
   divider.style.display = k ? 'block' : 'none';
   if (!k) return;
-  cmpLayer = BASES[k]();
+  cmpLayer = trackLoading(BASES[k]());
   cmpLayer.options.pane = 'compare';
   cmpLayer.addTo(map);
   clip();

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -32,14 +33,25 @@ func main() {
 	port := flag.Int("port", 0, "port (overrides config)")
 	noBrowser := flag.Bool("nobrowser", false, "do not open the browser")
 	flag.Parse()
-	log.SetFlags(log.Ltime)
+	log.SetFlags(log.Ldate | log.Ltime)
 	winapi.Init()
+	// no console window: log into data\railscope.log, show fatal errors in a dialog
+	os.MkdirAll(filepath.Join(*base, "data"), 0o755)
+	if lf, err := os.OpenFile(filepath.Join(*base, "data", "railscope.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
+		log.SetOutput(io.MultiWriter(os.Stderr, lf))
+	}
+	fatal := func(format string, a ...any) {
+		msg := fmt.Sprintf(format, a...)
+		log.Println(msg)
+		winapi.MessageBox("RailScope", msg, true)
+		os.Exit(1)
+	}
 
 	cfg := server.DefaultConfig()
 	cfgPath := filepath.Join(*base, "config.json")
 	if b, err := os.ReadFile(cfgPath); err == nil {
 		if err := json.Unmarshal(b, &cfg); err != nil {
-			log.Fatalf("config.json: %v", err)
+			fatal("config.json: %v", err)
 		}
 	}
 	if *simID != "" {
@@ -59,14 +71,14 @@ func main() {
 	fmt.Printf("RailScope %s – %s\n", version, cfg.Sim)
 	s, err := sim.New(cfg.Sim, opts)
 	if err != nil {
-		log.Fatal(err)
+		fatal("%v", err)
 	}
 	if err := s.Connect(); err != nil {
 		log.Println("simulator:", err)
 	}
 	store, err := reports.Open(filepath.Join(*base, "data", "reports"))
 	if err != nil {
-		log.Fatal(err)
+		fatal("%v", err)
 	}
 	// reports of the earlier PowerShell map (RailWorks\Karte\Meldungen)
 	if n, err := store.ImportLegacy(filepath.Join(filepath.Dir(*base), "Karte", "Meldungen")); err != nil {
@@ -100,16 +112,24 @@ func main() {
 	}()
 
 	addr := fmt.Sprintf("127.0.0.1:%d", cfg.Port)
-	ln, err := net.Listen("tcp", addr)
-	if err != nil {
-		log.Fatalf("port %d busy – is RailScope already running? (%v)", cfg.Port, err)
-	}
 	url := "http://" + addr + "/"
-	log.Println("map:", url)
-	log.Println("reports:", store.Dir)
-	log.Println("close this window to quit")
-	if !*noBrowser {
-		winapi.OpenBrowser(url)
+	profile := filepath.Join(*base, "data", "window")
+	ln, err := net.Listen("tcp", addr)
+	if err != nil { // already running: just open another window onto it
+		if _, err2 := http.Get(url + "api/config"); err2 == nil {
+			winapi.AppWindow(url, profile+"2", 1600, 1000)
+			return
+		}
+		fatal("Port %d ist belegt / port %d is busy: %v", cfg.Port, cfg.Port, err)
 	}
-	log.Fatal(http.Serve(ln, srv.Handler()))
+	log.Println("map:", url, "reports:", store.Dir)
+	go func() { log.Println(http.Serve(ln, srv.Handler())) }()
+	if *noBrowser {
+		select {}
+	}
+	ok, _ := winapi.AppWindow(url, profile, 1600, 1000)
+	if !ok { // no Edge/Chrome: the default browser shows the map, this dialog keeps RailScope alive
+		winapi.MessageBox("RailScope", "RailScope läuft. OK beendet RailScope.\nRailScope is running. OK quits RailScope.", false)
+	}
+	log.Println("window closed, quitting")
 }
