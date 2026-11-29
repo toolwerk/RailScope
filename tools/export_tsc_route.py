@@ -1,5 +1,7 @@
 """Export the route data of our TS build as GeoJSON (WGS84) for RailScope.
-usage: export_railscope.py NETDIR OUTDIR
+Example only: it depends on the author's route build pipeline (serzlib, trackpts, geo, water, OSM extracts), which is
+not part of this repository. Write your own exporter for your route – the file format is in routes/README.md.
+usage: export_tsc_route.py NETDIR OUTDIR [LOD2_JSON]
 layers: tracks, roads, buildings, platforms, ponds, masts, crossings, markers, axis (km stations of 5253)"""
 import json, math, os, pickle, sys
 import numpy as np
@@ -68,7 +70,7 @@ feats = [line(el_pts(el), id=key, kind=('bridge' if 'bridge' in key else 'road')
 save('roads', feats)
 
 # ---------- buildings (LoD2 ground polygons, UTM -> local)
-B = json.load(open('/tmp/lod2_fit.json'))
+B = json.load(open(sys.argv[3] if len(sys.argv) > 3 else 'lod2_fit.json'))
 feats = []
 for b in B:
     for kind, v in b['s']:
