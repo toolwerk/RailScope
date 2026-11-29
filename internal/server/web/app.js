@@ -163,10 +163,17 @@ async function loadReports() {
       (r.foto ? '<a href="/photos/' + encodeURIComponent(r.foto) + '" target="_blank">' + t('report.photo') + '</a>' : '') +
       '<br><small>' + r.lat.toFixed(5) + ', ' + r.lon.toFixed(5) + '</small>' +
       '<textarea rows="2" placeholder="' + esc(t('report.note_placeholder')) + '">' + esc(r.notiz) + '</textarea>' +
-      '<label><input type="checkbox"' + (r.erledigt ? ' checked' : '') + '> ' + t('report.done') + '</label>';
-    el.onclick = e => { if (!['TEXTAREA', 'INPUT', 'A'].includes(e.target.tagName)) { document.getElementById('follow').checked = false; map.setView([r.lat, r.lon], 18); } };
+      '<label><input type="checkbox"' + (r.erledigt ? ' checked' : '') + '> ' + t('report.done') + '</label>' +
+      ' <button class="go" title="' + esc(t('report.drive_hint')) + '">' + t('report.drive') + '</button>';
+    el.onclick = e => { if (!['TEXTAREA', 'INPUT', 'A', 'BUTTON'].includes(e.target.tagName)) { document.getElementById('follow').checked = false; map.setView([r.lat, r.lon], 18); } };
     const ta = el.querySelector('textarea');
     ta.onchange = () => fetch('/api/reports/update?id=' + r.id + '&note=' + encodeURIComponent(ta.value));
+    el.querySelector('button.go').onclick = async () => {
+      const p = await (await fetch('/api/project?lat=' + r.lat + '&lon=' + r.lon)).json();
+      if (!p.ok) { alert(t('report.not_on_line')); return; }
+      document.getElementById('follow').checked = true;
+      fetch('/api/drive?line=' + encodeURIComponent(p.line) + '&km=' + p.km.toFixed(4) + '&speed=' + document.getElementById('dspeed').value);
+    };
     const cb = el.querySelector('input');
     cb.onchange = () => fetch('/api/reports/update?id=' + r.id + '&done=' + (cb.checked ? 1 : 0)).then(loadReports);
     list.appendChild(el);

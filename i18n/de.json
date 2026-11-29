@@ -95,5 +95,8 @@
   "ctl.load": "Anzeigen",
   "layer.shots": "Aufnahmen der Aufträge",
   "layer.photos": "Eigene Fotos (data\\photos)",
-  "pos.km": "km"
+  "pos.km": "km",
+  "report.drive": "Hinfahren",
+  "report.drive_hint": "Mit der Fahrautomatik zu dieser Meldung fahren (Tempo aus „Fahrautomatik“)",
+  "report.not_on_line": "Diese Meldung liegt nicht an einer bekannten Strecke."
 }

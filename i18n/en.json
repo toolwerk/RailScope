@@ -95,5 +95,8 @@
   "ctl.load": "Show",
   "layer.shots": "Job screenshots",
   "layer.photos": "Own photos (data\\photos)",
-  "pos.km": "km"
+  "pos.km": "km",
+  "report.drive": "Drive there",
+  "report.drive_hint": "Drive to this report with the driving automation (speed from \"Driving automation\")",
+  "report.not_on_line": "This report is not on a known line."
 }
