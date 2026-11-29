@@ -423,7 +423,10 @@ func (r *Runner) windowShot(res *Result, dir string, s Step) error {
 	}
 	winapi.Activate(h)
 	time.Sleep(500 * time.Millisecond)
-	img, err := winapi.CaptureWindow(h)
+	img, err := winapi.CaptureWindowContent(h)
+	if err != nil {
+		img, err = winapi.CaptureWindow(h)
+	}
 	if err != nil {
 		return fmt.Errorf("screenshot: %v", err)
 	}

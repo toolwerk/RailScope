@@ -18,6 +18,7 @@ var (
 	pGetDC                  = user32.NewProc("GetDC")
 	pReleaseDC              = user32.NewProc("ReleaseDC")
 	pSetProcessDPIAware     = user32.NewProc("SetProcessDPIAware")
+	pPrintWindow            = user32.NewProc("PrintWindow")
 	pCreateCompatibleDC     = gdi32.NewProc("CreateCompatibleDC")
 	pCreateCompatibleBitmap = gdi32.NewProc("CreateCompatibleBitmap")
 	pSelectObject           = gdi32.NewProc("SelectObject")
@@ -43,6 +44,12 @@ func Screenshot() (*image.RGBA, error) {
 }
 
 func capture(x, y, w, h int) (*image.RGBA, error) {
+	return captureFrom(0, x, y, w, h)
+}
+
+// captureFrom copies a w x h area: from the screen (win == 0, at x, y) or the content of a window drawn by the window
+// itself (PrintWindow with PW_RENDERFULLCONTENT) – then windows lying on top of it do not appear in the picture.
+func captureFrom(win uintptr, x, y, w, h int) (*image.RGBA, error) {
 	if w <= 0 || h <= 0 {
 		return nil, fmt.Errorf("no screen")
 	}
@@ -53,11 +60,17 @@ func capture(x, y, w, h int) (*image.RGBA, error) {
 	bmp, _, _ := pCreateCompatibleBitmap.Call(sdc, uintptr(w), uintptr(h))
 	defer pDeleteObject.Call(bmp)
 	old, _, _ := pSelectObject.Call(mdc, bmp)
-	const srccopy = 0x00CC0020
-	ok, _, err := pBitBlt.Call(mdc, 0, 0, uintptr(w), uintptr(h), sdc, uintptr(x), uintptr(y), srccopy)
+	var ok uintptr
+	var err error
+	if win != 0 {
+		ok, _, err = pPrintWindow.Call(win, mdc, 1|2) // PW_CLIENTONLY | PW_RENDERFULLCONTENT
+	} else {
+		const srccopy = 0x00CC0020
+		ok, _, err = pBitBlt.Call(mdc, 0, 0, uintptr(w), uintptr(h), sdc, uintptr(x), uintptr(y), srccopy)
+	}
 	pSelectObject.Call(mdc, old)
 	if ok == 0 {
-		return nil, fmt.Errorf("BitBlt: %v", err)
+		return nil, fmt.Errorf("capture: %v", err)
 	}
 	type bitmapInfoHeader struct {
 		Size                          uint32

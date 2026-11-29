@@ -24,3 +24,5 @@ func PressKey(vk int, shift bool)                  {}
 func CaptureWindow(h uintptr) (*image.RGBA, error) { return nil, errors.New("only on Windows") }
 
 func Resize(h uintptr, w, hgt int) {}
+
+func CaptureWindowContent(h uintptr) (*image.RGBA, error) { return nil, errors.New("only on Windows") }

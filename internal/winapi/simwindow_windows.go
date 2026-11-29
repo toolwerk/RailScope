@@ -80,6 +80,16 @@ func CaptureWindow(h uintptr) (*image.RGBA, error) {
 	return capture(int(pt.X), int(pt.Y), int(rc.R-rc.L), int(rc.B-rc.T))
 }
 
+// CaptureWindowContent asks the window to draw itself, so overlapping windows do not show up.
+func CaptureWindowContent(h uintptr) (*image.RGBA, error) {
+	if h == 0 {
+		return nil, errors.New("window not found")
+	}
+	var rc struct{ L, T, R, B int32 }
+	pGetClientRect.Call(h, uintptr(unsafe.Pointer(&rc)))
+	return captureFrom(h, 0, 0, int(rc.R-rc.L), int(rc.B-rc.T))
+}
+
 // Resize sets the outer size of a window (keeps its position).
 func Resize(h uintptr, w, hgt int) {
 	if h == 0 || w <= 0 || hgt <= 0 {
