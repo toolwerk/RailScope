@@ -51,7 +51,8 @@ func AppWindow(url, profileDir string, w, h int) (ok bool, err error) {
 	}
 	cmd := exec.Command(b, "--app="+url, "--user-data-dir="+profileDir,
 		"--window-size="+itoa(w)+","+itoa(h), "--no-first-run", "--no-default-browser-check",
-		"--disable-features=Translate,msEdgeSidebarV2", "--disable-sync")
+		"--disable-features=Translate,msEdgeSidebarV2", "--disable-sync",
+		"--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows")
 	if err := cmd.Start(); err != nil {
 		return false, OpenBrowser(url)
 	}

@@ -139,6 +139,7 @@ async function poll() {
   st.textContent = v.time + '  ' + (v.kmh !== null ? Math.round(v.kmh) + ' km/h  ' : '') + t('status.gradient') + ' ' + v.gradient + ' %';
 }
 setInterval(poll, 500);
+addEventListener('pagehide', () => navigator.sendBeacon('/api/bye'));
 
 // ---------------------------------------------------------------- reports
 const repLayer = L.layerGroup().addTo(map);

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"io"
 	"log"
 	"net"
 	"net/http"
@@ -38,7 +37,7 @@ func main() {
 	// no console window: log into data\railscope.log, show fatal errors in a dialog
 	os.MkdirAll(filepath.Join(*base, "data"), 0o755)
 	if lf, err := os.OpenFile(filepath.Join(*base, "data", "railscope.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
-		log.SetOutput(io.MultiWriter(os.Stderr, lf))
+		log.SetOutput(lf) // no console (windowsgui): stderr is not usable
 	}
 	fatal := func(format string, a ...any) {
 		msg := fmt.Sprintf(format, a...)
@@ -127,9 +126,11 @@ func main() {
 	if *noBrowser {
 		select {}
 	}
-	ok, _ := winapi.AppWindow(url, profile, 1600, 1000)
-	if !ok { // no Edge/Chrome: the default browser shows the map, this dialog keeps RailScope alive
-		winapi.MessageBox("RailScope", "RailScope läuft. OK beendet RailScope.\nRailScope is running. OK quits RailScope.", false)
+	// Edge may hand the window over to another process at once, so the window's
+	// own requests tell us whether it is still open.
+	go winapi.AppWindow(url, profile, 1600, 1000)
+	for !srv.Idle() {
+		time.Sleep(time.Second)
 	}
 	log.Println("window closed, quitting")
 }

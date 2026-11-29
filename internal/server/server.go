@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"railscope/i18n"
 	"railscope/internal/reports"
@@ -49,7 +50,26 @@ type Server struct {
 	Reports *reports.Store
 	lastMu  sync.Mutex
 	last    track.View
+	seenMu  sync.Mutex
+	seen    time.Time // last request from the window
+	bye     time.Time // window said goodbye (closed or reloading)
 }
+
+// Idle reports whether the window has gone: it said goodbye and did not come back
+// within a few seconds (a reload comes back at once), or it has not asked for anything for a minute.
+func (s *Server) Idle() bool {
+	s.seenMu.Lock()
+	defer s.seenMu.Unlock()
+	if s.seen.IsZero() {
+		return false
+	}
+	if !s.bye.IsZero() && s.bye.After(s.seen) && time.Since(s.bye) > 4*time.Second {
+		return true
+	}
+	return time.Since(s.seen) > 60*time.Second
+}
+
+func (s *Server) touch() { s.seenMu.Lock(); s.seen = time.Now(); s.seenMu.Unlock() }
 
 func (s *Server) SaveConfig() error {
 	s.cfgMu.Lock()
@@ -139,7 +159,13 @@ func (s *Server) Handler() http.Handler {
 	web, _ := fs.Sub(webFS, "web")
 	mux.Handle("/", http.FileServer(http.FS(web)))
 
+	mux.HandleFunc("/api/bye", func(w http.ResponseWriter, r *http.Request) {
+		s.seenMu.Lock()
+		s.bye = time.Now()
+		s.seenMu.Unlock()
+	})
 	mux.HandleFunc("/api/state", func(w http.ResponseWriter, r *http.Request) {
+		s.touch()
 		writeJSON(w, map[string]any{"view": s.Poll(), "reports": len(s.Reports.List()), "sim": s.Sim.ID()})
 	})
 	mux.HandleFunc("/api/config", func(w http.ResponseWriter, r *http.Request) {
