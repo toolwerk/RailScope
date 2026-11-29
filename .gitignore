@@ -1,0 +1,5 @@
+dist/
+data/
+config.json
+routes/*/
+!routes/README.md

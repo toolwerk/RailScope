@@ -1,0 +1,205 @@
+'use strict';
+// ---------------------------------------------------------------- i18n
+let T = {}, TEN = {};
+const t = k => T[k] || TEN[k] || k;
+async function loadLang(code) {
+  TEN = await (await fetch('/i18n/en.json')).json();
+  T = code === 'en' ? TEN : await (await fetch('/i18n/' + code + '.json')).json().catch(() => ({}));
+  document.documentElement.lang = code;
+  document.querySelectorAll('[data-i18n]').forEach(e => e.textContent = t(e.dataset.i18n));
+  document.querySelectorAll('[data-i18n-ph]').forEach(e => e.placeholder = t(e.dataset.i18nPh));
+}
+
+// ---------------------------------------------------------------- map and layers
+const map = L.map('map', { preferCanvas: true, zoomControl: true }).setView([49.29, 10.70], 13);
+const BVV = () => t('attr.bvv');
+const wmts = (layer, maxNative) => L.tileLayer('https://wmtsod{s}.bayernwolke.de/wmts/' + layer + '/smerc/{z}/{x}/{y}',
+  { subdomains: '123456789', maxZoom: 21, maxNativeZoom: maxNative || 19, attribution: BVV() });
+const wms = (url, layer, opts) => L.tileLayer.wms(url, Object.assign({ layers: layer, format: 'image/png', version: '1.3.0',
+  maxZoom: 21, attribution: BVV() }, opts || {}));
+const G = 'https://geoservices.bayern.de/od/wms/';
+const BASES = {
+  osm: () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 21, maxNativeZoom: 19, attribution: '&copy; OpenStreetMap' }),
+  by_webkarte: () => wmts('by_webkarte'),
+  by_topo: () => wmts('by_amtl_karte'),
+  by_dop: () => wmts('by_dop'),
+  by_dop20: () => wms(G + 'dop/v1/dop20', 'by_dop20c', { format: 'image/jpeg' }),
+  by_dop40: () => wms(G + 'dop/v1/dop40', 'by_dop40c', { format: 'image/jpeg' }),
+  by_cir: () => wmts('by_dop_cir'),
+  by_hist: () => wms(G + 'histdop/v1/histdop', 'by_dop_' + document.getElementById('year').value + '_h', { format: 'image/jpeg' }),
+};
+const OVERLAYS = {
+  orm: () => L.tileLayer('https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png', { maxZoom: 21, maxNativeZoom: 19, opacity: .8, attribution: 'OpenRailwayMap' }),
+  labels: () => wmts('by_label'),
+  relief: () => wms(G + 'dgm/v1/relief', 'by_relief_schraeglicht', { opacity: .45 }),
+  contours: () => wms(G + 'dgm/v1/hl', 'by_hl_b', { transparent: true }),
+  landuse: () => wms(G + 'alkis/v1/tn', 'by_alkis_tn_komplett', { transparent: true, opacity: .55 }),
+};
+// our route's own data (GeoJSON exported from the route build)
+const ROUTE_STYLE = {
+  tracks: { color: '#c00000', weight: 2 },
+  roads: f => ({ color: f.properties.kind === 'bridge' ? '#7a3cff' : '#555', weight: 2, opacity: .8 }),
+  buildings: { color: '#e07000', weight: 1, fillOpacity: .15 },
+  platforms: f => ({ color: f.properties.kind === 'strip' ? '#6fa8ff' : '#0050c8', weight: 3 }),
+  ponds: { color: '#0077cc', weight: 1, fillColor: '#3399ff', fillOpacity: .5 },
+  catenary: { color: '#008a5e', weight: 2 },
+  markers: { color: '#00a000', weight: 6, opacity: .7 },
+};
+const routeLayers = {};
+let routeId = null;
+function routeLayer(name) {
+  if (routeLayers[name]) return routeLayers[name];
+  const g = L.geoJSON(null, {
+    style: ROUTE_STYLE[name],
+    pointToLayer: (f, ll) => name === 'axis'
+      ? L.marker(ll, { icon: L.divIcon({ className: 'km', html: (f.properties.s / 1000).toFixed(1), iconSize: [30, 12] }) })
+      : L.circleMarker(ll, { radius: name === 'crossings' ? 7 : 3, color: name === 'furniture' ? '#0050c8' : (name === 'crossings' ? '#c00' : '#008a5e'), weight: 1, fillOpacity: .8 }),
+    onEachFeature: (f, l) => l.bindTooltip(Object.entries(f.properties).map(([k, v]) => k + ': ' + v).join('<br>')),
+  });
+  g.on('add', async () => {
+    if (g._loaded || !routeId) return;
+    g._loaded = true;
+    const r = await fetch('/routes/' + routeId + '/' + name + '.geojson');
+    if (r.ok) g.addData(await r.json());
+  });
+  return routeLayers[name] = g;
+}
+
+let baseLayer = null, layerCtl = null, active = {};
+const overlayInst = {};
+function buildLayerControl(routeInfo) {
+  if (layerCtl) layerCtl.remove();
+  const bases = {}, ovl = {};
+  for (const k of Object.keys(BASES)) if (k !== 'by_hist') bases[t('layer.' + k)] = getBase(k);
+  for (const k of Object.keys(OVERLAYS)) ovl[t('layer.' + k)] = overlayInst[k] || (overlayInst[k] = OVERLAYS[k]());
+  if (routeInfo) for (const n of routeInfo.layers) ovl['🚆 ' + t('layer.' + n)] = routeLayer(n);
+  ovl['⚑ ' + t('layer.reports')] = repLayer;
+  ovl['〰 ' + t('layer.trail')] = trail;
+  layerCtl = L.control.layers(bases, ovl, { collapsed: false }).addTo(map);
+}
+const baseInst = {};
+function getBase(k) { return baseInst[k] || (baseInst[k] = BASES[k]()); }
+
+// ---------------------------------------------------------------- compare slider ("swipe")
+map.createPane('compare').style.zIndex = 250;
+let cmpLayer = null, ratio = 0.5;
+const divider = document.getElementById('divider');
+function clip() {
+  if (!cmpLayer) return;
+  const nw = map.containerPointToLayerPoint([0, 0]), se = map.containerPointToLayerPoint(map.getSize());
+  const x = nw.x + map.getSize().x * ratio;
+  map.getPane('compare').style.clip = 'rect(' + [nw.y, se.x, se.y, x].join('px,') + 'px)';
+  divider.style.left = (map.getSize().x * ratio) + 'px';
+}
+function setCompare(k) {
+  if (cmpLayer) { map.removeLayer(cmpLayer); cmpLayer = null; }
+  document.getElementById('histrow').hidden = k !== 'by_hist';
+  divider.style.display = k ? 'block' : 'none';
+  if (!k) return;
+  cmpLayer = BASES[k]();
+  cmpLayer.options.pane = 'compare';
+  cmpLayer.addTo(map);
+  clip();
+}
+map.on('move zoom resize', clip);
+let dragging = false;
+document.getElementById('handle').addEventListener('mousedown', e => { dragging = true; map.dragging.disable(); e.preventDefault(); });
+document.addEventListener('mouseup', () => { if (dragging) { dragging = false; map.dragging.enable(); } });
+document.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  const r = map.getContainer().getBoundingClientRect();
+  ratio = Math.min(0.98, Math.max(0.02, (e.clientX - r.left) / r.width));
+  clip();
+});
+
+// ---------------------------------------------------------------- train
+const arrowIcon = L.divIcon({ className: '', html: '<div class="arrow" id="arrow"></div>', iconSize: [18, 28], iconAnchor: [9, 14] });
+let train = null, lastTrail = null, nRep = -1;
+const trail = L.polyline([], { color: '#d00', weight: 3, opacity: .6 }).addTo(map);
+async function poll() {
+  let d;
+  try { d = await (await fetch('/api/state')).json(); } catch (e) { document.getElementById('st').textContent = t('status.offline'); return; }
+  const v = d.view;
+  if (d.reports !== nRep) { nRep = d.reports; loadReports(); }
+  const st = document.getElementById('st');
+  if (!v.ok) { st.textContent = t('status.nodata'); return; }
+  const p = [v.lat, v.lon], pm = [v.mlat, v.mlon];
+  if (!lastTrail || map.distance(lastTrail, pm) > 5) { trail.addLatLng(pm); lastTrail = pm; }
+  if (!train) { train = L.marker(p, { icon: arrowIcon, zIndexOffset: 1000 }).addTo(map); map.setView(p, 16); } else train.setLatLng(p);
+  const a = document.getElementById('arrow');
+  if (a && v.hdg !== null) a.style.transform = 'rotate(' + v.hdg + 'deg)';
+  if (document.getElementById('follow').checked) map.panTo(p, { animate: false });
+  st.textContent = v.time + '  ' + (v.kmh !== null ? Math.round(v.kmh) + ' km/h  ' : '') + t('status.gradient') + ' ' + v.gradient + ' %';
+}
+setInterval(poll, 500);
+
+// ---------------------------------------------------------------- reports
+const repLayer = L.layerGroup().addTo(map);
+const esc = s => (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+async function loadReports() {
+  const rs = await (await fetch('/api/reports')).json() || [];
+  const showDone = document.getElementById('showdone').checked;
+  const list = document.getElementById('list');
+  list.innerHTML = '';
+  repLayer.clearLayers();
+  rs.slice().reverse().forEach(r => {
+    if (r.erledigt && !showDone) return;
+    L.marker([r.lat, r.lon], { icon: L.divIcon({ className: '', html: '<div class="rep' + (r.erledigt ? ' done' : '') + '">' + r.id + '</div>', iconSize: [22, 22], iconAnchor: [11, 11] }) })
+      .bindTooltip('#' + r.id + ' ' + esc(r.notiz)).addTo(repLayer);
+    const el = document.createElement('div');
+    el.className = 'r' + (r.erledigt ? ' done' : '');
+    el.innerHTML = '<b>#' + r.id + '</b> ' + esc(r.spielzeit) + (r.kmh !== null ? ' · ' + Math.round(r.kmh) + ' km/h' : '') +
+      (r.foto ? '<a href="/photos/' + encodeURIComponent(r.foto) + '" target="_blank">' + t('report.photo') + '</a>' : '') +
+      '<br><small>' + r.lat.toFixed(5) + ', ' + r.lon.toFixed(5) + '</small>' +
+      '<textarea rows="2" placeholder="' + esc(t('report.note_placeholder')) + '">' + esc(r.notiz) + '</textarea>' +
+      '<label><input type="checkbox"' + (r.erledigt ? ' checked' : '') + '> ' + t('report.done') + '</label>';
+    el.onclick = e => { if (!['TEXTAREA', 'INPUT', 'A'].includes(e.target.tagName)) { document.getElementById('follow').checked = false; map.setView([r.lat, r.lon], 18); } };
+    const ta = el.querySelector('textarea');
+    ta.onchange = () => fetch('/api/reports/update?id=' + r.id + '&note=' + encodeURIComponent(ta.value));
+    const cb = el.querySelector('input');
+    cb.onchange = () => fetch('/api/reports/update?id=' + r.id + '&done=' + (cb.checked ? 1 : 0)).then(loadReports);
+    list.appendChild(el);
+  });
+}
+document.getElementById('showdone').onchange = loadReports;
+document.getElementById('mark').onclick = async () => {
+  const r = await (await fetch('/api/reports/new')).json();
+  if (!r.ok) alert(t('report.no_position'));
+};
+
+// ---------------------------------------------------------------- start
+(async function start() {
+  const c = await (await fetch('/api/config')).json();
+  const langs = c.languages;
+  const nav = (navigator.language || 'en').slice(0, 2);
+  const lang = c.config.language || (langs[nav] ? nav : 'en');
+  const ls = document.getElementById('lang');
+  for (const [k, v] of Object.entries(langs).sort()) ls.add(new Option(v || k, k, false, k === lang));
+  await loadLang(lang);
+  const off = document.getElementById('off');
+  off.value = c.config.frontOffset;
+  off.onchange = () => fetch('/api/config?frontOffset=' + encodeURIComponent(off.value));
+  const years = document.getElementById('year');
+  for (let y = 2025; y >= 2004; y--) years.add(new Option(y, y));
+  years.onchange = () => setCompare('by_hist');
+  const routes = await (await fetch('/api/routes')).json() || [];
+  const route = routes.find(r => r.id === c.config.route) || routes[0];
+  if (route) { routeId = route.id; routeLayer('tracks').addTo(map); routeLayer('markers').addTo(map); }
+  getBase('osm').addTo(map);
+  const cmp = document.getElementById('compare');
+  function fillCompare() {
+    const cur = cmp.value;
+    cmp.innerHTML = '';
+    cmp.add(new Option(t('panel.compare_off'), ''));
+    for (const k of Object.keys(BASES)) cmp.add(new Option(t('layer.' + k), k));
+    cmp.value = cur;
+  }
+  fillCompare();
+  cmp.onchange = () => setCompare(cmp.value);
+  buildLayerControl(route);
+  ls.onchange = async () => {
+    await fetch('/api/config?language=' + ls.value);
+    await loadLang(ls.value);
+    fillCompare(); buildLayerControl(route); loadReports();
+  };
+})();

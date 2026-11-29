@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>RailScope</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map"></div>
+<div id="divider"><div id="handle"></div></div>
+<aside id="side">
+  <header>
+    <b>RailScope</b>
+    <select id="lang" title="Language"></select>
+  </header>
+  <section id="status">
+    <div id="st" data-i18n="status.waiting"></div>
+    <label><input type="checkbox" id="follow" checked> <span data-i18n="panel.follow"></span></label>
+    <div class="row"><span data-i18n="panel.front"></span>: <input id="off" type="number" step="1"> <small data-i18n="panel.front_unit"></small></div>
+    <small class="hint" data-i18n="panel.arrow_hint"></small>
+  </section>
+  <section>
+    <div class="row"><span data-i18n="panel.compare"></span>: <select id="compare"></select></div>
+    <div class="row" id="histrow" hidden><span data-i18n="layer.year"></span>: <select id="year"></select></div>
+    <small class="hint" data-i18n="panel.compare_hint"></small>
+  </section>
+  <section>
+    <button id="mark" data-i18n="panel.report_here"></button>
+    <small class="hint" data-i18n="panel.report_hint"></small>
+  </section>
+  <section class="grow">
+    <div class="row"><b data-i18n="panel.reports"></b> <label class="right"><input type="checkbox" id="showdone"> <span data-i18n="panel.show_done"></span></label></div>
+    <div id="list"></div>
+  </section>
+</aside>
+<script src="app.js"></script>
+</body>
+</html>

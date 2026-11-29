@@ -1,0 +1,30 @@
+html, body { height: 100%; margin: 0; font: 14px system-ui, sans-serif; }
+#map { position: absolute; top: 0; bottom: 0; left: 0; right: 320px; }
+#side { position: absolute; top: 0; bottom: 0; right: 0; width: 320px; display: flex; flex-direction: column;
+  background: #f6f6f6; border-left: 1px solid #ccc; }
+#side header { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; background: #1f3b57; color: #fff; }
+#side header select { font-size: 13px; }
+#side section { padding: 8px 10px; border-bottom: 1px solid #ddd; background: #fff; }
+#side section.grow { flex: 1; overflow: auto; background: #f6f6f6; }
+.row { margin: 3px 0; }
+.right { float: right; font-size: 12px; }
+.hint { color: #666; display: block; margin-top: 2px; }
+#off { width: 52px; }
+#st { font-weight: 600; margin-bottom: 4px; }
+button { font-size: 14px; padding: 4px 12px; }
+.r { padding: 6px 4px; border-bottom: 1px solid #ddd; cursor: pointer; }
+.r:hover { background: #e8eefc; }
+.r.done { opacity: .45; }
+.r b { color: #c00; }
+.r textarea { width: 100%; box-sizing: border-box; font: 13px system-ui, sans-serif; margin-top: 4px; }
+.r a { font-size: 12px; margin-left: 6px; }
+.arrow { width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent;
+  border-bottom: 22px solid #d00; transform-origin: 9px 14px; filter: drop-shadow(0 0 2px #fff); }
+.rep { background: #ffcc00; border: 2px solid #c00; border-radius: 50%; width: 18px; height: 18px; line-height: 18px;
+  text-align: center; font: bold 11px sans-serif; }
+.rep.done { background: #ccc; border-color: #888; }
+#divider { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid #fff; box-shadow: 0 0 4px #000;
+  z-index: 800; display: none; }
+#handle { position: absolute; top: 50%; left: -14px; width: 26px; height: 26px; margin-top: -13px; border-radius: 50%;
+  background: #fff; box-shadow: 0 0 4px #000; cursor: ew-resize; }
+.km { font: bold 10px sans-serif; color: #333; text-shadow: 0 0 3px #fff, 0 0 3px #fff; white-space: nowrap; }
