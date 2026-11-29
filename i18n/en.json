@@ -105,5 +105,6 @@
   "stops.from": "from stop",
   "stops.to": "to stop",
   "stops.choose": "– choose a stop –",
-  "stops.side": "side track"
+  "stops.side": "side track",
+  "drive.phase.junction": "driving to the junction"
 }

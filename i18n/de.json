@@ -105,5 +105,6 @@
   "stops.from": "von Halt",
   "stops.to": "bis Halt",
   "stops.choose": "– Haltepunkt wählen –",
-  "stops.side": "Nebengleis"
+  "stops.side": "Nebengleis",
+  "drive.phase.junction": "fährt zum Streckenwechsel"
 }

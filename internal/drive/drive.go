@@ -83,6 +83,10 @@ func (d *Driver) Stop() {
 	if c != nil {
 		c()
 	}
+	// brake in any case – also when no drive is running (e.g. after an error)
+	if x, err := d.levers(false); err == nil {
+		x.braking(1)
+	}
 }
 
 type ctl struct {
@@ -125,7 +129,7 @@ func (c *ctl) reverse(dir float64) {
 	}
 }
 
-func (d *Driver) levers() (*ctl, error) {
+func (d *Driver) levers(release bool) (*ctl, error) {
 	ctrls, err := d.Sim.Controls()
 	if err != nil {
 		return nil, err
@@ -152,6 +156,9 @@ func (d *Driver) levers() (*ctl, error) {
 		c.lv.Reverser = c.rev.Name
 	}
 	for _, n := range releaseNames { // release loco brake and handbrake
+		if !release {
+			break
+		}
 		if x := find(ctrls, n, nil); x != nil {
 			d.Sim.SetControl(x.Name, x.Min)
 		}
@@ -215,27 +222,44 @@ func (d *Driver) drive(ctx context.Context, lineID string, target, vmax float64)
 	if err != nil || !s.OK {
 		return errors.New("no position from the simulator")
 	}
+	here := route.LL{Lat: s.Lat, Lon: s.Lon}
+	cur, _, curDist := d.Route.Nearest(here)
 	var l *route.Line
 	if lineID == "" {
-		var dist float64
-		l, _, dist = d.Route.Nearest(route.LL{Lat: s.Lat, Lon: s.Lon})
-		if l == nil || dist > 60 {
+		if cur == nil || curDist > 60 {
 			return errors.New("the train is not on a known line")
 		}
+		l = cur
 	} else if l = d.Route.Lines[lineID]; l == nil {
 		return fmt.Errorf("unknown line %q", lineID)
 	}
 	if _, err := l.At(target); err != nil {
 		return err
 	}
-	c, err := d.levers()
+	c, err := d.levers(true)
 	if err != nil {
 		return err
 	}
+	defer c.braking(1) // whatever happens: the train stops
 	d.set(func(s *Status) { s.Line, s.Levers = l.ID, c.lv })
 	k0, _, ok := d.where(l, 0)
 	if !ok {
-		return errors.New("the train is not on line " + l.ID)
+		// the target is on another line: first drive to where the two lines meet
+		if cur == nil || curDist > 60 || cur == l {
+			return errors.New("the train is not on line " + l.ID)
+		}
+		ck, err := connection(cur, l)
+		if err != nil {
+			return err
+		}
+		d.set(func(s *Status) { s.Phase = "junction"; s.Line, s.TargetKm = cur.ID, ck })
+		if err := d.drive(ctx, cur.ID, ck, vmax); err != nil {
+			return err
+		}
+		d.set(func(s *Status) { s.Phase = "start"; s.Line, s.TargetKm = l.ID, target })
+		if k0, _, ok = d.where(l, 0); !ok {
+			return fmt.Errorf("at the junction of %s and %s, but not on line %s (points set wrong?)", cur.ID, l.ID, l.ID)
+		}
 	}
 	dir := 1.0 // direction of travel along the chainage
 	if target < k0 {
@@ -243,7 +267,6 @@ func (d *Driver) drive(ctx context.Context, lineID string, target, vmax float64)
 	}
 	rev := 1.0 // reverser setting that moves us in dir; learnt from the first metres
 	c.reverse(rev)
-	defer c.braking(1)
 
 	const decel = 0.45 // m/s², comfortable service braking
 	tick := time.NewTicker(250 * time.Millisecond)
@@ -333,4 +356,28 @@ func (d *Driver) leverReport(c *ctl) string {
 		}
 	}
 	return strings.Join(parts, ", ")
+}
+
+// connection returns the chainage on line a where line b is closest (one of a's ends).
+func connection(a, b *route.Line) (float64, error) {
+	best, bestKm := math.Inf(1), 0.0
+	for _, km := range []float64{a.Km[0], a.Km[len(a.Km)-1]} {
+		p, err := a.At(km)
+		if err != nil {
+			continue
+		}
+		if _, dist := b.Project(p); dist < best {
+			best, bestKm = dist, km
+		}
+	}
+	if best > 150 {
+		return 0, fmt.Errorf("lines %s and %s do not meet", a.ID, b.ID)
+	}
+	// stop a little before the very end of the line
+	if bestKm == a.Km[0] {
+		bestKm += 0.05
+	} else {
+		bestKm -= 0.05
+	}
+	return bestKm, nil
 }
