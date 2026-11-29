@@ -2,7 +2,7 @@
 
 *[Deutsch](#deutsch) · [English](#english)*
 
-![RailScope: OpenStreetMap links, Luftbild Bayern DOP20 rechts vom Vergleichsschieber / OpenStreetMap left, Bavarian DOP20 aerial image right of the compare slider](docs/compare-dop20.jpg)
+![RailScope in Neuendettelsau: OpenStreetMap links, Luftbild Bayern DOP20 rechts vom Vergleichsschieber / OpenStreetMap left, Bavarian DOP20 aerial image right of the compare slider](docs/compare-dop20-station.jpg)
 
 ---
 
@@ -12,7 +12,7 @@ RailScope ist ein Begleitprogramm für alle, die Strecken für Eisenbahn-Simulat
 Es läuft in einem eigenen Fenster neben dem Simulator, zeigt live, wo der Zug gerade fährt, legt amtliche Karten und
 Luftbilder darunter und kann den Zug selbstständig an bestimmte Stellen fahren und dort Bildschirmfotos machen.
 
-> **Status:** frühe Version (0.2). Entwickelt und getestet mit Train Simulator Classic unter Windows 11.
+> **Status:** frühe Version (0.2.9). Entwickelt und getestet mit Train Simulator Classic unter Windows 11.
 
 ### Funktionen
 
@@ -36,6 +36,15 @@ Luftbilder darunter und kann den Zug selbstständig an bestimmte Stellen fahren 
 - **Eigene Fotos**: JPEGs mit GPS (z. B. vom Handy) in `data\photos` erscheinen mit Blickrichtung auf der Karte.
 - **Zweisprachig** (Deutsch, Englisch), weitere Sprachen über einfache JSON-Dateien.
 - **Selbst-Update**: liegt `RailScope.new.exe` neben dem Programm, bietet RailScope den Neustart in die neue Version an.
+
+### Bilder
+
+| | |
+|---|---|
+| ![Fahrautomatik in Neuendettelsau](docs/main.jpg) | ![Bahnhof Ansbach mit allen Gütergleisen auf dem Luftbild DOP20](docs/ansbach-dop20.jpg) |
+| Live-Karte und Fahrautomatik: Halt wählen, „Hinfahren“ | Gleise der eigenen Strecke über dem Luftbild DOP20 (Bahnhof Ansbach) |
+| ![Ansbach: OSM mit OpenRailwayMap links, Luftbild rechts](docs/ansbach-compare-orm.jpg) | ![Vergleich OSM gegen Luftbild in Neuendettelsau](docs/compare-dop20-station.jpg) |
+| Vergleichsschieber mit OpenRailwayMap, Aufträge und Ergebnisse | Vergleich OpenStreetMap gegen Luftbild |
 
 ### Voraussetzungen
 
@@ -112,7 +121,7 @@ RailScope is a companion for people who build and check routes for train simulat
 to the simulator, shows live where the train is, puts official maps and aerial imagery underneath, and can drive the
 train to given spots by itself and take screenshots there.
 
-> **Status:** early version (0.2). Developed and tested with Train Simulator Classic on Windows 11.
+> **Status:** early version (0.2.9). Developed and tested with Train Simulator Classic on Windows 11.
 
 ### Features
 
@@ -136,6 +145,15 @@ train to given spots by itself and take screenshots there.
 - **Your own photos**: JPEGs with GPS (e.g. from a phone) in `data\photos` appear on the map with viewing direction.
 - **Bilingual** (German, English); more languages via simple JSON files.
 - **Self-update**: if `RailScope.new.exe` lies next to the program, RailScope offers to restart into the new version.
+
+### Pictures
+
+| | |
+|---|---|
+| ![Driving automation in Neuendettelsau](docs/main.jpg) | ![Ansbach station with all freight tracks on the DOP20 aerial image](docs/ansbach-dop20.jpg) |
+| Live map and driving automation: pick a stop, “Drive there” | The route's own tracks on the DOP20 aerial image (Ansbach station) |
+| ![Ansbach: OSM with OpenRailwayMap left, aerial image right](docs/ansbach-compare-orm.jpg) | ![OSM against aerial image in Neuendettelsau](docs/compare-dop20-station.jpg) |
+| Compare slider with OpenRailwayMap, jobs and results | OpenStreetMap against aerial image |
 
 ### Requirements
 

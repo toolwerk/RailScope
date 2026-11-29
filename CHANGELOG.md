@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.2.7 – 2026-11-29
+## 0.2.9 – 2026-11-29
+- Window screenshots: the window is made topmost for the capture, overlapping windows no longer appear.
+- README pictures made by RailScope itself (job `docs-screenshots`, see JOBS.md); GPL-3.0.
+
+## 0.2.7 / 0.2.8 – 2026-11-29
 - Jobs can set the map view (`map`, also `POST /api/ui`) and photograph other windows (`screenshot` with `window`, `size`).
 - Starting RailScope while an update waits replaces an older instance that is still running.
 - Fixed: the map stopped following the train while a job was running.

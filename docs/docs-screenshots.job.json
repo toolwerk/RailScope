@@ -1,0 +1,20 @@
+{
+  "id": "docs-screenshots",
+  "title": "README-Bilder",
+  "steps": [
+    { "op": "map", "seconds": 6, "ui": { "follow": false, "view": [49.28305, 10.78235, 17], "base": "osm", "compare": "",
+      "layers": { "tracks": true, "roads": true, "buildings": true, "platforms": true, "markers": true, "crossings": true, "reports": true, "trail": true },
+      "open": ["drive"], "stop": "Neuendettelsau" } },
+    { "op": "screenshot", "window": "RailScope", "size": [1600, 940], "name": "main" },
+    { "op": "map", "seconds": 8, "ui": { "view": [49.28305, 10.78235, 18], "compare": "by_dop20", "ratio": 0.45, "open": ["panel.compare"] } },
+    { "op": "screenshot", "window": "RailScope", "name": "compare-dop20-station" },
+    { "op": "map", "seconds": 10, "ui": { "view": [49.29805, 10.5785, 17], "base": "by_dop20", "compare": "",
+      "layers": { "buildings": false, "roads": false, "tracks": true, "platforms": true, "markers": true, "catenary": false, "furniture": false },
+      "open": ["survey"] } },
+    { "op": "screenshot", "window": "RailScope", "name": "ansbach-dop20" },
+    { "op": "map", "seconds": 8, "ui": { "view": [49.29805, 10.5785, 17], "base": "osm", "compare": "by_dop20", "ratio": 0.5,
+      "layers": { "orm": true }, "open": ["jobs"] } },
+    { "op": "screenshot", "window": "RailScope", "name": "ansbach-compare-orm" },
+    { "op": "map", "seconds": 1, "ui": { "compare": "", "base": "osm", "layers": { "orm": false, "buildings": true, "roads": true }, "follow": true, "open": ["drive"] } }
+  ]
+}
