@@ -80,14 +80,17 @@ func CaptureWindow(h uintptr) (*image.RGBA, error) {
 	return capture(int(pt.X), int(pt.Y), int(rc.R-rc.L), int(rc.B-rc.T))
 }
 
-// CaptureWindowContent asks the window to draw itself, so overlapping windows do not show up.
+// CaptureWindowContent photographs a window without the windows lying on top of it: it is made topmost for the
+// moment of the capture (PrintWindow does not work for GPU-composited windows such as Edge).
 func CaptureWindowContent(h uintptr) (*image.RGBA, error) {
 	if h == 0 {
 		return nil, errors.New("window not found")
 	}
-	var rc struct{ L, T, R, B int32 }
-	pGetClientRect.Call(h, uintptr(unsafe.Pointer(&rc)))
-	return captureFrom(h, 0, 0, int(rc.R-rc.L), int(rc.B-rc.T))
+	const topmost, notopmost = ^uintptr(0), ^uintptr(1) // HWND_TOPMOST (-1), HWND_NOTOPMOST (-2)
+	pSetWindowPos.Call(h, topmost, 0, 0, 0, 0, 0x0001|0x0002|0x0040) // SWP_NOSIZE | SWP_NOMOVE | SWP_SHOWWINDOW
+	defer pSetWindowPos.Call(h, notopmost, 0, 0, 0, 0, 0x0001|0x0002|0x0010) // ... | SWP_NOACTIVATE
+	time.Sleep(600 * time.Millisecond) // let the compositor redraw
+	return CaptureWindow(h)
 }
 
 // Resize sets the outer size of a window (keeps its position).
