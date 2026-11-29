@@ -46,3 +46,4 @@ button.stop { background: #c00; color: #fff; border: 1px solid #900; }
 #update { background: #fff3c4; }
 .status { font-size: 12px; margin-top: 4px; color: #333; }
 .err { color: #c00; font-weight: 600; }
+.stopsel { max-width: 260px; }

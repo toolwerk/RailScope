@@ -203,7 +203,7 @@ document.getElementById('mark').onclick = async () => {
   years.onchange = () => setCompare('by_hist');
   const routes = await (await fetch('/api/routes')).json() || [];
   const route = routes.find(r => r.id === c.config.route) || routes[0];
-  if (route) { routeId = route.id; routeLayer('tracks').addTo(map); routeLayer('markers').addTo(map); }
+  if (route) { routeId = route.id; routeLayer('tracks').addTo(map); routeLayer('markers').addTo(map); setTimeout(loadStops, 500); }
   getBase('osm').addTo(map);
   const cmp = document.getElementById('compare');
   function fillCompare() {
@@ -271,7 +271,9 @@ $('ctlload').onclick = async () => {
   const r = await (await fetch('/api/controls')).json();
   $('ctllist').textContent = r.error || (r.controls || []).map(c => c.name + '  ' + c.value.toFixed(2) + '  [' + c.min + '…' + c.max + ']').join('\n');
 };
+let lastPos = null;
 function showDrive(d, job, pos) {
+  lastPos = pos;
   $('pos').textContent = pos ? t('drive.line') + ' ' + pos.line + ' · km ' + pos.km.toFixed(3) : '';
   let s = d.active || d.phase ? t('drive.phase.' + (d.phase || 'start')) : t('drive.idle');
   if (d.active) s += ' · km ' + d.km.toFixed(3) + ' · ' + t('drive.remaining') + ' ' + Math.round(d.remaining) + ' m';
@@ -324,4 +326,43 @@ $('updbtn').onclick = async () => {
   $('updbtn').disabled = true;
   await fetch('/api/update').catch(() => {});
   setTimeout(() => location.reload(), 4000);
+};
+
+// stops (platform markers of the route) as choices for the drive and survey targets
+let stops = [];
+async function loadStops() {
+  if (!routeId) return;
+  const r = await fetch('/routes/' + routeId + '/markers.geojson');
+  if (!r.ok) return;
+  const fc = await r.json();
+  const proj = ll => fetch('/api/project?lat=' + ll[1] + '&lon=' + ll[0]).then(x => x.json());
+  stops = [];
+  for (const f of fc.features || []) {
+    const c = f.geometry.type === 'Point' ? [f.geometry.coordinates] : f.geometry.coordinates;
+    const [a, b] = await Promise.all([proj(c[0]), proj(c[c.length - 1])]);
+    if (!a.ok || !b.ok || a.line !== b.line) continue;
+    stops.push({ name: f.properties.name, line: a.line, a: Math.min(a.km, b.km), b: Math.max(a.km, b.km), off: Math.max(a.dist, b.dist) });
+  }
+  stops.sort((x, y) => x.line.localeCompare(y.line) || x.a - y.a);
+  for (const sel of [$('dstopsel'), $('sfromsel'), $('stosel')]) {
+    sel.innerHTML = '';
+    sel.add(new Option(t('stops.choose'), ''));
+    stops.forEach((st, i) => sel.add(new Option(st.name + ' – ' + st.line + ' km ' + ((st.a + st.b) / 2).toFixed(2) +
+      (st.off > 15 ? ' (' + t('stops.side') + ')' : ''), i)));
+  }
+}
+$('dstopsel').onchange = () => {
+  const st = stops[$('dstopsel').value];
+  if (!st) return;
+  $('dline').value = st.line;
+  // stop with the train front 10 m before the platform end in the direction of travel
+  let km = (st.a + st.b) / 2;
+  if (lastPos && lastPos.line === st.line) km = lastPos.km < km ? Math.max(km, st.b - 0.010) : Math.min(km, st.a + 0.010);
+  $('dkm').value = km.toFixed(3);
+};
+for (const [id, field] of [['sfromsel', 'sfrom'], ['stosel', 'sto']]) $(id).onchange = () => {
+  const st = stops[$(id).value];
+  if (!st) return;
+  if ($('sline').value !== st.line) { $('sline').value = st.line; $('sline').onchange(); }
+  $(field).value = ((st.a + st.b) / 2).toFixed(2);
 };

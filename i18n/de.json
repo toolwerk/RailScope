@@ -100,5 +100,10 @@
   "report.drive_hint": "Mit der Fahrautomatik zu dieser Meldung fahren (Tempo aus „Fahrautomatik“)",
   "report.not_on_line": "Diese Meldung liegt nicht an einer bekannten Strecke.",
   "update.button": "Neue Version – jetzt neu starten",
-  "update.hint": "RailScope startet neu, das Fenster bleibt offen."
+  "update.hint": "RailScope startet neu, das Fenster bleibt offen.",
+  "stops.stop": "Halt",
+  "stops.from": "von Halt",
+  "stops.to": "bis Halt",
+  "stops.choose": "– Haltepunkt wählen –",
+  "stops.side": "Nebengleis"
 }
