@@ -24,9 +24,12 @@ type Levers struct {
 }
 
 var (
-	throttleNames = []string{"Regulator", "VirtualThrottle", "SimpleThrottle", "Throttle", "ThrottleAndBrake", "ThrottleBrake"}
-	brakeNames    = []string{"TrainBrakeControl", "VirtualBrake", "SimpleBrake", "TrainBrake", "AutomaticBrake"}
-	revNames      = []string{"Reverser", "VirtualReverser", "SimpleReverser", "UserVirtualReverser"}
+	// Many locos (e.g. the DB BR 648) have "virtual" input levers that their script copies
+	// onto the real ones every frame; writing the real lever is then overwritten at once.
+	// So the input levers come first.
+	throttleNames = []string{"VirtualThrottle", "ThrottleAndBrake", "ThrottleBrake", "Regulator", "Throttle", "SimpleThrottle"}
+	brakeNames    = []string{"VirtualBrake", "TrainBrakeControl", "TrainBrake", "AutomaticBrake", "SimpleBrake"}
+	revNames      = []string{"UserVirtualReverser", "VirtualReverser", "Reverser", "SimpleReverser"}
 	releaseNames  = []string{"EngineBrakeControl", "VirtualEngineBrakeControl", "HandBrake", "Handbrake", "DynamicBrake"}
 )
 
@@ -93,9 +96,9 @@ type ctl struct {
 func (c *ctl) power(p float64) { // 0..1
 	if c.lv.Combined {
 		c.sim.SetControl(c.thr.Name, p*c.thr.Max)
-		return
+	} else {
+		c.sim.SetControl(c.thr.Name, c.thr.Min+p*(c.thr.Max-c.thr.Min))
 	}
-	c.sim.SetControl(c.thr.Name, c.thr.Min+p*(c.thr.Max-c.thr.Min))
 	if c.brk != nil {
 		c.sim.SetControl(c.brk.Name, c.brk.Min)
 	}
@@ -104,10 +107,10 @@ func (c *ctl) power(p float64) { // 0..1
 func (c *ctl) braking(b float64) { // 0..1
 	if c.lv.Combined {
 		c.sim.SetControl(c.thr.Name, -b*math.Abs(c.thr.Min))
-		return
+	} else {
+		c.sim.SetControl(c.thr.Name, c.thr.Min)
 	}
-	c.sim.SetControl(c.thr.Name, c.thr.Min)
-	if c.brk != nil {
+	if c.brk != nil { // the air brake as well: dynamic brakes fade at low speed
 		c.sim.SetControl(c.brk.Name, c.brk.Min+b*(c.brk.Max-c.brk.Min))
 	}
 }
@@ -309,8 +312,25 @@ func (d *Driver) drive(ctx context.Context, lineID string, target, vmax float64)
 			d.set(func(s *Status) { s.Phase = "driving" })
 			c.power(0.15) // hold speed
 		}
-		if time.Since(lastProgress) > 90*time.Second {
-			return errors.New("the train does not move (signal at danger, brakes, wrong loco setup?)")
+		if time.Since(lastProgress) > 45*time.Second {
+			return fmt.Errorf("the train does not move (signal at danger, brakes, wrong loco setup?) – %s", d.leverReport(c))
 		}
 	}
+}
+
+// leverReport lists the levers in use and the brake state, for error messages.
+func (d *Driver) leverReport(c *ctl) string {
+	ctrls, err := d.Sim.Controls()
+	if err != nil {
+		return err.Error()
+	}
+	var parts []string
+	for _, x := range ctrls {
+		n := strings.ToLower(x.Name)
+		if x.Name == c.lv.Throttle || x.Name == c.lv.Brake || x.Name == c.lv.Reverser ||
+			strings.Contains(n, "handbrake") || strings.Contains(n, "cylinder") || strings.Contains(n, "emergency") {
+			parts = append(parts, fmt.Sprintf("%s=%.2f", x.Name, x.Value))
+		}
+	}
+	return strings.Join(parts, ", ")
 }

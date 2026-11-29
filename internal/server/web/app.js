@@ -277,17 +277,23 @@ function showDrive(d, job, pos) {
   if (d.active) s += ' · km ' + d.km.toFixed(3) + ' · ' + t('drive.remaining') + ' ' + Math.round(d.remaining) + ' m';
   if (d.error) s += ' – ' + d.error;
   $('dstatus').textContent = s;
+  $('dstatus').classList.toggle('err', !!d.error);
   $('jobcur').textContent = job ? (job.title || job.id) + ': ' + t('jobs.status.' + job.status) + ', ' + t('jobs.step') + ' ' + job.step + '/' + job.steps +
     (job.log.length ? ' – ' + job.log[job.log.length - 1] : '') : '';
+  $('sstatus').textContent = job ? $('jobcur').textContent + (d.active ? ' · ' + s : '') : (lastJobErr || '');
+  $('sstatus').classList.toggle('err', !job && !!lastJobErr);
   const sig = job ? job.id + job.step + job.shots.length : 'none';
   if (sig !== lastJobSig) { lastJobSig = sig; loadJobs(); }
 }
+let lastJobErr = '';
 const shotLayer = L.layerGroup().addTo(map);
 async function loadJobs() {
   const r = await (await fetch('/api/jobs')).json();
   const list = $('joblist');
   list.innerHTML = '';
   shotLayer.clearLayers();
+  const last = (r.recent || [])[0];
+  lastJobErr = last && last.error ? (last.title || last.id) + ': ' + last.error : '';
   for (const j of (r.recent || [])) {
     const el = document.createElement('div');
     el.className = 'job';

@@ -44,3 +44,5 @@ button.stop { background: #c00; color: #fff; border: 1px solid #900; }
 .leaflet-container.picking { cursor: crosshair; }
 .r button.go { float: right; font-size: 12px; padding: 1px 8px; }
 #update { background: #fff3c4; }
+.status { font-size: 12px; margin-top: 4px; color: #333; }
+.err { color: #c00; font-weight: 600; }
