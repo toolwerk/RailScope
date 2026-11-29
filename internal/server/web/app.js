@@ -271,9 +271,12 @@ $('ctlload').onclick = async () => {
   const r = await (await fetch('/api/controls')).json();
   $('ctllist').textContent = r.error || (r.controls || []).map(c => c.name + '  ' + c.value.toFixed(2) + '  [' + c.min + '…' + c.max + ']').join('\n');
 };
-let lastPos = null;
+let lastPos = null, wasDriving = false;
 function showDrive(d, job, pos) {
   lastPos = pos;
+  // when the automation starts moving the train, the map follows it again
+  if (d.active && !wasDriving) $('follow').checked = true;
+  wasDriving = !!d.active;
   $('pos').textContent = pos ? t('drive.line') + ' ' + pos.line + ' · km ' + pos.km.toFixed(3) : '';
   let s = d.active || d.phase ? t('drive.phase.' + (d.phase || 'start')) : t('drive.idle');
   if (d.active) s += ' · km ' + d.km.toFixed(3) + ' · ' + t('drive.remaining') + ' ' + Math.round(d.remaining) + ' m';
