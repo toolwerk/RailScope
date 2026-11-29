@@ -1,67 +1,50 @@
-// Package demo is a simulator without a game: a train that runs back and forth
-// along a route axis. Used for development and for trying RailScope out.
+// Package demo is a simulator without a game: a small physics model of a train
+// on one line of the route (axis.geojson). It has the usual levers (Regulator,
+// TrainBrakeControl, Reverser), so the map and the driving automation can be
+// tried and tested without Train Simulator.
 package demo
 
 import (
-	"encoding/json"
-	"errors"
 	"fmt"
 	"math"
-	"os"
-	"path/filepath"
 	"sync"
 	"time"
 
+	"railscope/internal/route"
 	"railscope/internal/sim"
 )
 
 type Demo struct {
-	mu    sync.Mutex
-	pts   [][2]float64 // lon, lat
-	cum   []float64    // metres along the axis
-	pos   float64
-	dir   float64
-	speed float64 // km/h
-	last  time.Time
-	start time.Time
+	mu       sync.Mutex
+	line     *route.Line
+	km       float64
+	v        float64 // m/s, signed along increasing km
+	throttle float64 // 0..1
+	brake    float64 // 0..1
+	reverser float64 // -1, 0, 1
+	auto     bool    // no driver: cruise back and forth at 60 km/h
+	last     time.Time
+	start    time.Time
 }
 
 func init() { sim.Register("demo", New) }
 
-// New: opts["route"] is a route folder containing axis.geojson (points along the line).
+// New: opts["route"] = route folder, opts["line"] = line id (default: first), opts["auto"] = "0" to stand still.
 func New(opts map[string]string) (sim.Simulator, error) {
-	d := &Demo{dir: 1, speed: 60, start: time.Now()}
-	f, err := os.ReadFile(filepath.Join(opts["route"], "axis.geojson"))
+	r, err := route.Load(opts["route"])
 	if err != nil {
 		return nil, fmt.Errorf("demo needs a route with axis.geojson: %v", err)
 	}
-	var fc struct {
-		Features []struct {
-			Geometry struct {
-				Coordinates [2]float64 `json:"coordinates"`
-			} `json:"geometry"`
-		} `json:"features"`
+	id := opts["line"]
+	if id == "" {
+		id = r.LineIDs()[0]
 	}
-	if err := json.Unmarshal(f, &fc); err != nil {
-		return nil, err
+	l := r.Lines[id]
+	if l == nil || len(l.Km) < 2 {
+		return nil, fmt.Errorf("line %q not in route", id)
 	}
-	for _, ft := range fc.Features {
-		d.pts = append(d.pts, ft.Geometry.Coordinates)
-	}
-	if len(d.pts) < 2 {
-		return nil, errors.New("axis too short")
-	}
-	d.cum = make([]float64, len(d.pts))
-	for i := 1; i < len(d.pts); i++ {
-		d.cum[i] = d.cum[i-1] + dist(d.pts[i-1], d.pts[i])
-	}
+	d := &Demo{line: l, km: l.Km[0] + 0.3, reverser: 1, auto: opts["auto"] != "0", start: time.Now()}
 	return d, nil
-}
-
-func dist(a, b [2]float64) float64 {
-	ky := 111320.0
-	kx := ky * math.Cos(a[1]*math.Pi/180)
-	return math.Hypot((b[0]-a[0])*kx, (b[1]-a[1])*ky)
 }
 
 func (d *Demo) ID() string     { return "demo" }
@@ -70,54 +53,82 @@ func (d *Demo) Close()         {}
 
 func (d *Demo) step() {
 	now := time.Now()
-	if !d.last.IsZero() {
-		d.pos += d.dir * d.speed / 3.6 * now.Sub(d.last).Seconds()
-		end := d.cum[len(d.cum)-1]
-		if d.pos > end {
-			d.pos, d.dir = end, -1
-		} else if d.pos < 0 {
-			d.pos, d.dir = 0, 1
+	if d.last.IsZero() {
+		d.last = now
+		return
+	}
+	dt := now.Sub(d.last).Seconds()
+	d.last = now
+	if d.auto {
+		target := 60 / 3.6 * d.reverser
+		d.v += math.Max(-0.6*dt, math.Min(0.6*dt, target-d.v))
+	} else {
+		a := 0.9*d.throttle*d.reverser - 1.2*d.brake*sign(d.v) - 0.02*sign(d.v)
+		nv := d.v + a*dt
+		if d.v != 0 && sign(nv) != sign(d.v) && d.brake > 0 { // brakes stop, they do not reverse
+			nv = 0
+		}
+		if math.Abs(nv) < 0.05 && d.throttle == 0 {
+			nv = 0
+		}
+		d.v = math.Max(-40, math.Min(40, nv))
+	}
+	d.km += d.v * dt / 1000
+	lo, hi := d.line.Km[0], d.line.Km[len(d.line.Km)-1]
+	if d.km < lo || d.km > hi { // end of line: buffer stop
+		d.km = math.Max(lo, math.Min(hi, d.km))
+		d.v = 0
+		if d.auto {
+			d.reverser = -d.reverser
 		}
 	}
-	d.last = now
 }
 
-func (d *Demo) at(s float64) (lon, lat float64) {
-	for i := 1; i < len(d.cum); i++ {
-		if d.cum[i] >= s {
-			f := (s - d.cum[i-1]) / (d.cum[i] - d.cum[i-1])
-			return d.pts[i-1][0] + f*(d.pts[i][0]-d.pts[i-1][0]), d.pts[i-1][1] + f*(d.pts[i][1]-d.pts[i-1][1])
-		}
+func sign(x float64) float64 {
+	if x > 0 {
+		return 1
 	}
-	p := d.pts[len(d.pts)-1]
-	return p[0], p[1]
+	if x < 0 {
+		return -1
+	}
+	return 0
 }
 
 func (d *Demo) State() (sim.State, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.step()
-	lon, lat := d.at(d.pos)
-	v := d.speed
-	el := time.Since(d.start)
-	t0 := 7*3600 + int(el.Seconds())
-	return sim.State{OK: true, Lat: lat, Lon: lon, SpeedKmh: &v, GameTime: fmt.Sprintf("%02d:%02d:%02d", t0/3600%24, t0/60%60, t0%60),
+	p, _ := d.line.At(d.km)
+	v := math.Abs(d.v) * 3.6
+	t0 := 7*3600 + int(time.Since(d.start).Seconds())
+	return sim.State{OK: true, Lat: p.Lat, Lon: p.Lon, SpeedKmh: &v, GameTime: fmt.Sprintf("%02d:%02d:%02d", t0/3600%24, t0/60%60, t0%60),
 		Loco: "RailScope / Demo / Demo train"}, nil
 }
 
 func (d *Demo) Controls() ([]sim.Control, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return []sim.Control{{Index: 0, Name: "SpeedometerKPH", Min: 0, Max: 160, Value: d.speed},
-		{Index: 1, Name: "DemoSpeed", Min: 0, Max: 160, Value: d.speed}}, nil
+	return []sim.Control{
+		{Index: 0, Name: "SpeedometerKPH", Min: 0, Max: 160, Value: math.Abs(d.v) * 3.6},
+		{Index: 1, Name: "Regulator", Min: 0, Max: 1, Value: d.throttle},
+		{Index: 2, Name: "TrainBrakeControl", Min: 0, Max: 1, Value: d.brake},
+		{Index: 3, Name: "Reverser", Min: -1, Max: 1, Value: d.reverser},
+	}, nil
 }
 
 func (d *Demo) SetControl(name string, v float64) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if name != "DemoSpeed" {
+	d.auto = false // somebody drives
+	switch name {
+	case "Regulator":
+		d.throttle = math.Max(0, math.Min(1, v))
+	case "TrainBrakeControl":
+		d.brake = math.Max(0, math.Min(1, v))
+	case "Reverser":
+		d.reverser = math.Max(-1, math.Min(1, math.Round(v)))
+	default:
 		return fmt.Errorf("control %q not available", name)
 	}
-	d.speed = math.Max(0, math.Min(160, v))
 	return nil
 }

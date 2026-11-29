@@ -14,7 +14,13 @@ Es läuft neben dem Simulator und zeigt im Browser:
 - die **eigenen Daten der gebauten Strecke** (Gleise, Straßen, Gebäude, Bahnsteige, Teiche, Masten, Haltepunkte …),
 - einen **Vergleichsschieber**: rechts der Linie eine zweite Karte, z. B. Luftbild gegen OSM oder heute gegen 2010,
 - **Meldungen**: Taste PAUSE oder ROLLEN im Spiel speichert Position, Spielzeit, Lok und ein Bildschirmfoto;
-  im Browser kommt eine Notiz dazu.
+  dazu kommt eine Notiz.
+- **Fahrautomatik**: „fahre die Zugspitze zu km X“ – Ziel eingeben oder auf die Karte klicken; bremst sauber auf den Punkt.
+- **Kamera & Bildschirmfoto**: schaltet die Kamera im Simulator um und nimmt nur das Simulatorfenster auf.
+- **Prüffahrt**: fährt eine Strecke ab, hält alle n Meter und macht Fotos aus den gewählten Ansichten.
+- **Aufträge**: alles oben ist ein Auftrag (JSON-Datei in `data\jobs\inbox`) – auch andere Programme können RailScope
+  so steuern, siehe [JOBS.md](JOBS.md). Die Aufnahmen erscheinen auf der Karte.
+- **Eigene Fotos**: JPEGs mit GPS (z. B. vom Handy) in `data\photos` erscheinen mit Blickrichtung auf der Karte.
 
 ### Starten
 
@@ -32,9 +38,8 @@ Der Zugriff auf den Simulator ist gekapselt (`internal/sim`). Vorhanden:
 | id | Simulator | Schnittstelle |
 |---|---|---|
 | `tsc` | Train Simulator Classic | `RailWorks\plugins\RailDriver64.dll` |
-| `demo` | ohne Spiel – ein Zug fährt die Strecke ab | `routes\<strecke>\axis.geojson` |
-
-Geplant: `tsw` (Train Sim World über die HTTP-API).
+| `demo` | ohne Spiel – kleines Fahrmodell auf der Strecke | `routes\<strecke>\axis.geojson` |
+| `tsw` | Train Sim World (**experimentell, ungetestet**) | HTTP-API, Spiel mit `-HTTPAPI` starten |
 
 ### Sprachen
 
@@ -52,13 +57,16 @@ RailScope is a companion for building and checking routes in train simulators. I
 in the browser a live map (train front and driven trail), base maps and Bavarian aerial imagery (DOP20/DOP40, colour
 infrared, historical 2004–2025), overlays (OpenRailwayMap, relief, contour lines, ALKIS land use), the route's own data
 (tracks, roads, buildings, platforms, ponds, masts, station markers, …), a compare slider, and reports: press PAUSE or
-SCROLL LOCK in the game to store position, game time, loco and a screenshot, then add a note in the browser.
+SCROLL LOCK in the game to store position, game time, loco and a screenshot, then add a note.
+Driving automation ("drive the train front to km X", target by click on the map), camera switching and window
+screenshots, survey runs (stop every n metres, screenshots per view), jobs as JSON files that other programs can
+submit (see [JOBS.md](JOBS.md)), and your own GPS photos with viewing direction on the map.
 
 Put `RailScope.exe` into a folder inside RailWorks (e.g. `RailWorks\RailScope\`) and double-click it.
 Settings: `config.json`; reports: `data\reports\`.
 
 Simulator access is encapsulated in `internal/sim`; adapters: `tsc` (Train Simulator Classic via RailDriver64.dll) and
-`demo`. Planned: `tsw` (Train Sim World HTTP API).
+`demo`; `tsw` (Train Sim World HTTP API) is experimental and untested.
 
 The UI is bilingual (German, English). To add a language copy `i18n/en.json` to `i18n/<code>.json`, translate it and
 open a pull request – or drop the file into an `i18n` folder next to the exe.

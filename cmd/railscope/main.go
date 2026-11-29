@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -13,7 +14,10 @@ import (
 	"path/filepath"
 	"time"
 
+	"railscope/internal/drive"
+	"railscope/internal/jobs"
 	"railscope/internal/reports"
+	"railscope/internal/route"
 	"railscope/internal/server"
 	"railscope/internal/sim"
 	"railscope/internal/track"
@@ -21,9 +25,10 @@ import (
 
 	_ "railscope/internal/sim/demo"
 	_ "railscope/internal/sim/tsc"
+	_ "railscope/internal/sim/tsw"
 )
 
-var version = "0.1.0"
+var version = "0.2.0"
 
 func main() {
 	exe, _ := os.Executable()
@@ -87,6 +92,20 @@ func main() {
 	}
 
 	srv := &server.Server{Base: *base, Cfg: cfg, Sim: s, Tracker: track.New(cfg.FrontOffset), Reports: store}
+	if rt, err := route.Load(filepath.Join(*base, "routes", cfg.Route)); err != nil {
+		log.Println("route:", err)
+	} else {
+		srv.Route = rt
+	}
+	srv.Driver = &drive.Driver{Sim: s, Route: srv.Route, Fixed: cfg.Levers,
+		FrontOffset: func() float64 { return srv.Tracker.FrontOffset() }}
+	cam := jobs.DefaultCamera(cfg.Sim)
+	if cfg.Camera != nil {
+		cam = *cfg.Camera
+	}
+	srv.Jobs = &jobs.Runner{Dir: filepath.Join(*base, "data", "jobs"), Sim: s, Route: srv.Route, Driver: srv.Driver, Camera: cam,
+		Report: func(note string) error { _, err := srv.Report(note); return err }}
+	go srv.Jobs.Loop(context.Background())
 	if _, err := os.Stat(cfgPath); err != nil {
 		srv.SaveConfig()
 	}

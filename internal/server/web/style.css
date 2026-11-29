@@ -29,3 +29,16 @@ button { font-size: 14px; padding: 4px 12px; }
   background: #fff; box-shadow: 0 0 4px #000; cursor: ew-resize; }
 .km { font: bold 10px sans-serif; color: #333; text-shadow: 0 0 3px #fff, 0 0 3px #fff; white-space: nowrap; }
 #loading { position: absolute; left: 60px; top: 10px; z-index: 900; background: #1f3b57; color: #fff; padding: 3px 10px; border-radius: 4px; display: none; font-size: 13px; }
+#side { overflow-y: auto; }
+#side section.grow { flex: none; min-height: 200px; }
+details { background: #fff; border-bottom: 1px solid #ddd; padding: 6px 10px; }
+summary { cursor: pointer; font-weight: 600; }
+.w4 { width: 44px; } .w5 { width: 54px; } .w6 { width: 64px; }
+button.stop { background: #c00; color: #fff; border: 1px solid #900; }
+.mono { font: 11px monospace; max-height: 200px; overflow: auto; white-space: pre; }
+.job { padding: 4px 0; border-bottom: 1px solid #eee; font-size: 12px; }
+.job .shots a { margin-right: 4px; }
+.cam { width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 16px solid #0a7;
+  transform-origin: 7px 11px; filter: drop-shadow(0 0 2px #fff); }
+.cam.own { border-bottom-color: #a0f; }
+.leaflet-container.picking { cursor: crosshair; }

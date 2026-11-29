@@ -39,7 +39,10 @@ func KeyDown(vk int) bool {
 // Screenshot captures the whole virtual desktop (all monitors).
 func Screenshot() (*image.RGBA, error) {
 	m := func(i int) int { r, _, _ := pGetSystemMetrics.Call(uintptr(i)); return int(int32(r)) }
-	x, y, w, h := m(76), m(77), m(78), m(79)
+	return capture(m(76), m(77), m(78), m(79))
+}
+
+func capture(x, y, w, h int) (*image.RGBA, error) {
 	if w <= 0 || h <= 0 {
 		return nil, fmt.Errorf("no screen")
 	}

@@ -32,6 +32,8 @@ func New(frontOffset float64) *Tracker { return &Tracker{MinMove: 12, FrontOff: 
 
 func (t *Tracker) SetFrontOffset(m float64) { t.mu.Lock(); t.FrontOff = m; t.mu.Unlock() }
 
+func (t *Tracker) FrontOffset() float64 { t.mu.Lock(); defer t.mu.Unlock(); return t.FrontOff }
+
 func (t *Tracker) Update(s sim.State) View {
 	t.mu.Lock()
 	defer t.mu.Unlock()

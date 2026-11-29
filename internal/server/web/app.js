@@ -75,6 +75,8 @@ function buildLayerControl(routeInfo) {
   if (routeInfo) for (const n of routeInfo.layers) ovl['🚆 ' + t('layer.' + n)] = routeLayer(n);
   ovl['⚑ ' + t('layer.reports')] = repLayer;
   ovl['〰 ' + t('layer.trail')] = trail;
+  ovl['📷 ' + t('layer.shots')] = shotLayer;
+  ovl['📷 ' + t('layer.photos')] = photoLayer;
   layerCtl = L.control.layers(bases, ovl, { collapsed: false }).addTo(map);
 }
 const baseInst = {};
@@ -127,6 +129,7 @@ async function poll() {
   let d;
   try { d = await (await fetch('/api/state')).json(); } catch (e) { document.getElementById('st').textContent = t('status.offline'); return; }
   const v = d.view;
+  showDrive(d.drive, d.job, d.pos);
   if (d.reports !== nRep) { nRep = d.reports; loadReports(); }
   const st = document.getElementById('st');
   if (!v.ok) { st.textContent = t('status.nodata'); return; }
@@ -204,10 +207,101 @@ document.getElementById('mark').onclick = async () => {
   }
   fillCompare();
   cmp.onchange = () => setCompare(cmp.value);
+  await initAutomation(c);
   buildLayerControl(route);
   ls.onchange = async () => {
     await fetch('/api/config?language=' + ls.value);
     await loadLang(ls.value);
-    fillCompare(); buildLayerControl(route); loadReports();
+    fillCompare(); buildLayerControl(route); loadReports(); initAutomation(c); loadJobs();
   };
 })();
+
+// ---------------------------------------------------------------- driving automation, camera, survey, jobs
+const $ = id => document.getElementById(id);
+let routeLines = [], lastJobSig = '';
+async function initAutomation(cfg) {
+  routeLines = await (await fetch('/api/route')).json() || [];
+  for (const sel of [$('dline'), $('sline')]) {
+    sel.innerHTML = '';
+    for (const l of routeLines) sel.add(new Option(l.id + ' (km ' + l.from.toFixed(1) + '–' + l.to.toFixed(1) + ')', l.id));
+  }
+  const fillRange = () => {
+    const l = routeLines.find(x => x.id === $('sline').value);
+    if (l) { $('sfrom').value = Math.ceil(l.from * 10) / 10; $('sto').value = Math.floor(l.to * 10) / 10; }
+  };
+  $('sline').onchange = fillRange; fillRange();
+  const views = cfg.views || [];
+  $('view').innerHTML = '';
+  $('sviews').innerHTML = '';
+  for (const v of views) {
+    $('view').add(new Option(t('cam.view.' + v), v));
+    const lb = document.createElement('label');
+    lb.innerHTML = '<input type="checkbox" value="' + v + '"' + (v === 'cab' ? ' checked' : '') + '> ' + t('cam.view.' + v) + ' ';
+    $('sviews').appendChild(lb);
+  }
+}
+$('dgo').onclick = () => fetch('/api/drive?line=' + encodeURIComponent($('dline').value) + '&km=' + $('dkm').value + '&speed=' + $('dspeed').value);
+$('dstop').onclick = () => fetch('/api/stop');
+$('camgo').onclick = () => fetch('/api/camera?view=' + $('view').value);
+$('shot').onclick = () => fetch('/api/shot');
+$('sgo').onclick = () => {
+  const views = [...$('sviews').querySelectorAll('input:checked')].map(i => i.value).join(',');
+  fetch('/api/survey?line=' + encodeURIComponent($('sline').value) + '&from=' + $('sfrom').value + '&to=' + $('sto').value +
+    '&every=' + $('severy').value + '&speed=' + $('sspeed').value + '&views=' + views);
+};
+$('pick').onchange = () => map.getContainer().classList.toggle('picking', $('pick').checked);
+map.on('click', async e => {
+  if (!$('pick').checked) return;
+  const r = await (await fetch('/api/project?lat=' + e.latlng.lat + '&lon=' + e.latlng.lng)).json();
+  if (!r.ok) return;
+  $('dline').value = r.line; $('dkm').value = r.km.toFixed(3);
+  $('pick').checked = false; map.getContainer().classList.remove('picking');
+  if (window.targetMk) map.removeLayer(window.targetMk);
+  window.targetMk = L.circleMarker(e.latlng, { radius: 8, color: '#0a0', weight: 3 }).addTo(map);
+});
+$('ctlload').onclick = async () => {
+  const r = await (await fetch('/api/controls')).json();
+  $('ctllist').textContent = r.error || (r.controls || []).map(c => c.name + '  ' + c.value.toFixed(2) + '  [' + c.min + '…' + c.max + ']').join('\n');
+};
+function showDrive(d, job, pos) {
+  $('pos').textContent = pos ? t('drive.line') + ' ' + pos.line + ' · km ' + pos.km.toFixed(3) : '';
+  let s = d.active || d.phase ? t('drive.phase.' + (d.phase || 'start')) : t('drive.idle');
+  if (d.active) s += ' · km ' + d.km.toFixed(3) + ' · ' + t('drive.remaining') + ' ' + Math.round(d.remaining) + ' m';
+  if (d.error) s += ' – ' + d.error;
+  $('dstatus').textContent = s;
+  $('jobcur').textContent = job ? (job.title || job.id) + ': ' + t('jobs.status.' + job.status) + ', ' + t('jobs.step') + ' ' + job.step + '/' + job.steps +
+    (job.log.length ? ' – ' + job.log[job.log.length - 1] : '') : '';
+  const sig = job ? job.id + job.step + job.shots.length : 'none';
+  if (sig !== lastJobSig) { lastJobSig = sig; loadJobs(); }
+}
+const shotLayer = L.layerGroup().addTo(map);
+async function loadJobs() {
+  const r = await (await fetch('/api/jobs')).json();
+  const list = $('joblist');
+  list.innerHTML = '';
+  shotLayer.clearLayers();
+  for (const j of (r.recent || [])) {
+    const el = document.createElement('div');
+    el.className = 'job';
+    el.innerHTML = '<b>' + esc(j.title || 'job') + '</b> ' + esc(j.id) + ' – ' + t('jobs.status.' + j.status) +
+      (j.error ? '<br><span style="color:#c00">' + esc(j.error) + '</span>' : '') +
+      '<div class="shots">' + (j.shots || []).map(s => '<a target="_blank" href="/jobs/' + encodeURIComponent(j.id) + '/' + encodeURIComponent(s.file) + '">' +
+        esc(s.view || s.name) + (s.line ? ' ' + s.km.toFixed(2) : '') + '</a>').join('') + '</div>';
+    list.appendChild(el);
+    for (const s of (j.shots || [])) if (s.lat) L.circleMarker([s.lat, s.lon], { radius: 5, color: '#0a7', weight: 2 })
+      .bindTooltip(esc(s.name)).on('click', () => window.open('/jobs/' + encodeURIComponent(j.id) + '/' + encodeURIComponent(s.file))).addTo(shotLayer);
+  }
+  if (!list.children.length) list.textContent = t('jobs.none');
+}
+// own photos (JPEG with GPS + direction) as view cones
+const photoLayer = L.layerGroup();
+photoLayer.on('add', async () => {
+  photoLayer.clearLayers();
+  const ps = await (await fetch('/api/photos')).json() || [];
+  for (const p of ps) {
+    const rot = p.direction !== null ? p.direction : 0;
+    L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: '<div class="cam own" style="transform:rotate(' + rot + 'deg)"></div>', iconSize: [14, 16], iconAnchor: [7, 11] }) })
+      .bindTooltip(esc(p.file) + (p.time ? '<br>' + esc(p.time) : '') + (p.direction !== null ? '<br>' + Math.round(p.direction) + '°' : ''))
+      .on('click', () => window.open('/userphotos/' + encodeURIComponent(p.file))).addTo(photoLayer);
+  }
+});

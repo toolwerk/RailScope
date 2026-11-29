@@ -139,11 +139,37 @@ for rb in findall(root, 'Network::cTrackRibbon', []):
             feats.append(line(pts, name=d['DisplayName'][0], kind='platform-marker'))
 save('markers', feats)
 
-# ---------- 5253 axis: chainage every 100 m (for "drive to km X" later)
+# ---------- line axes with chainage (km), for "drive to km X" and surveys
 import terrain as T
-feats = [point((float(np.interp(s, T.S_, T.P_[:, 0])), float(np.interp(s, T.S_, T.P_[:, 1]))), s=int(s), line='5253')
-         for s in np.arange(0, T.S_[-1], 100.0)]
+cr = json.load(open('osm_crossings.json'))['milestones']
+tree53 = cKDTree(T.P_)
+sk = sorted((float(T.S_[tree53.query(local(m['lat'], m['lon']))[1]]), float(m['km'])) for m in cr)
+S_k = np.array([a for a, b in sk]); K_k = np.array([b for a, b in sk])
+slope, icpt = np.linalg.lstsq(np.vstack([S_k, np.ones_like(S_k)]).T, K_k, rcond=None)[0]
+feats = []
+for s in np.arange(0, T.S_[-1], 25.0):
+    xy = (float(np.interp(s, T.S_, T.P_[:, 0])), float(np.interp(s, T.S_, T.P_[:, 1])))
+    feats.append(point(xy, line='5253', km=round(float(slope * s + icpt), 4), s=int(s)))
+# 5902: OSM milestones on the line, densified every 25 m between them
+o = json.load(open('osm_main.json'))
+ref_of = {}
+for wid, t, nids, g in o['ways']:
+    for n_ in nids: ref_of.setdefault(n_, set()).add(t.get('ref'))
+ms = {}
+for nid_, t, la, lo in o['nodes']:
+    if t.get('railway') == 'milestone' and '5902' in ref_of.get(nid_, ()):
+        try: km = float(t.get('railway:position', '').replace(',', '.'))
+        except ValueError: continue
+        if km > 49.5: continue
+        ms.setdefault(km, []).append(local(la, lo))
+MK = sorted(ms); MP = np.array([np.mean(ms[k], axis=0) for k in MK])
+for i in range(len(MK) - 1):
+    a, b = MP[i], MP[i + 1]; L = float(np.hypot(*(b - a)))
+    for f in np.arange(0, 1, 25.0 / max(L, 1)):
+        # snap onto the nearest built track so the axis lies on the rails
+        q = a + f * (b - a); j = TK.query(q)[1]
+        feats.append(point(TP[j] if np.hypot(*(TP[j] - q)) < 15 else q, line='5902', km=round(MK[i] + f * (MK[i + 1] - MK[i]), 4)))
 save('axis', feats)
 json.dump({'name': 'Test Wicklesgreuth-Windsbach', 'lines': ['5253 Wicklesgreuth-Windsbach', '5902 Raitersaich-Ansbach'],
-           'layers': ['tracks', 'roads', 'buildings', 'platforms', 'furniture', 'ponds', 'catenary', 'crossings', 'markers', 'axis']},
+           'axes': ['5253', '5902'], 'layers': ['tracks', 'roads', 'buildings', 'platforms', 'furniture', 'ponds', 'catenary', 'crossings', 'markers', 'axis']},
           open(os.path.join(OUT, 'route.json'), 'w'), ensure_ascii=False, indent=1)

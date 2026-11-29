@@ -16,7 +16,11 @@ import (
 	"time"
 
 	"railscope/i18n"
+	"railscope/internal/drive"
+	"railscope/internal/jobs"
+	"railscope/internal/photos"
 	"railscope/internal/reports"
+	"railscope/internal/route"
 	"railscope/internal/sim"
 	"railscope/internal/track"
 	"railscope/internal/winapi"
@@ -34,6 +38,8 @@ type Config struct {
 	FrontOffset float64           `json:"frontOffset"` // metres
 	Language    string            `json:"language"`    // "" = browser language
 	Hotkeys     []int             `json:"hotkeys"`     // virtual key codes that create a report
+	Levers      drive.Levers      `json:"levers"`      // lever names for the driving automation ("" = detect)
+	Camera      *jobs.Camera      `json:"camera"`      // simulator window + camera keys (nil = adapter default)
 }
 
 func DefaultConfig() Config {
@@ -48,6 +54,9 @@ type Server struct {
 	Sim     sim.Simulator
 	Tracker *track.Tracker
 	Reports *reports.Store
+	Route   *route.Route
+	Driver  *drive.Driver
+	Jobs    *jobs.Runner
 	lastMu  sync.Mutex
 	last    track.View
 	seenMu  sync.Mutex
@@ -166,7 +175,15 @@ func (s *Server) Handler() http.Handler {
 	})
 	mux.HandleFunc("/api/state", func(w http.ResponseWriter, r *http.Request) {
 		s.touch()
-		writeJSON(w, map[string]any{"view": s.Poll(), "reports": len(s.Reports.List()), "sim": s.Sim.ID()})
+		v := s.Poll()
+		var pos map[string]any
+		if v.OK && s.Route != nil {
+			if l, km, d := s.Route.Nearest(route.LL{Lat: v.Lat, Lon: v.Lon}); l != nil && d < 60 {
+				pos = map[string]any{"line": l.ID, "km": km}
+			}
+		}
+		writeJSON(w, map[string]any{"view": v, "pos": pos, "reports": len(s.Reports.List()), "sim": s.Sim.ID(),
+			"drive": s.Driver.Status(), "job": s.Jobs.Current()})
 	})
 	mux.HandleFunc("/api/config", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
@@ -188,7 +205,12 @@ func (s *Server) Handler() http.Handler {
 		if changed {
 			s.SaveConfig()
 		}
-		writeJSON(w, map[string]any{"config": c, "languages": s.languages(), "simulators": sim.Available()})
+		var views []string
+		for k := range s.Jobs.Camera.Views {
+			views = append(views, k)
+		}
+		sort.Strings(views)
+		writeJSON(w, map[string]any{"config": c, "languages": s.languages(), "simulators": sim.Available(), "views": views})
 	})
 	mux.HandleFunc("/api/reports", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.Reports.List()) })
 	mux.HandleFunc("/api/reports/new", func(w http.ResponseWriter, r *http.Request) {
@@ -235,5 +257,89 @@ func (s *Server) Handler() http.Handler {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Write(b)
 	})
+	// ---- driving automation and jobs
+	submit := func(w http.ResponseWriter, j jobs.Job) {
+		id, err := s.Jobs.Submit(j)
+		writeJSON(w, map[string]any{"ok": err == nil, "id": id, "error": errStr(err)})
+	}
+	num := func(r *http.Request, k string) float64 {
+		f, _ := strconv.ParseFloat(r.URL.Query().Get(k), 64)
+		return f
+	}
+	mux.HandleFunc("/api/route", func(w http.ResponseWriter, r *http.Request) {
+		var out []map[string]any
+		if s.Route != nil {
+			for _, id := range s.Route.LineIDs() {
+				l := s.Route.Lines[id]
+				out = append(out, map[string]any{"id": id, "from": l.Km[0], "to": l.Km[len(l.Km)-1]})
+			}
+		}
+		writeJSON(w, out)
+	})
+	mux.HandleFunc("/api/project", func(w http.ResponseWriter, r *http.Request) {
+		if s.Route == nil {
+			writeJSON(w, map[string]any{"ok": false})
+			return
+		}
+		l, km, d := s.Route.Nearest(route.LL{Lat: num(r, "lat"), Lon: num(r, "lon")})
+		if l == nil || d > 80 {
+			writeJSON(w, map[string]any{"ok": false})
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true, "line": l.ID, "km": km, "dist": d})
+	})
+	mux.HandleFunc("/api/drive", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		submit(w, jobs.Job{Title: "drive", Steps: []jobs.Step{{Op: "drive_to", Line: q.Get("line"), Km: num(r, "km"), Speed: num(r, "speed")}}})
+	})
+	mux.HandleFunc("/api/camera", func(w http.ResponseWriter, r *http.Request) {
+		submit(w, jobs.Job{Title: "camera", Steps: []jobs.Step{{Op: "camera", View: r.URL.Query().Get("view")}}})
+	})
+	mux.HandleFunc("/api/shot", func(w http.ResponseWriter, r *http.Request) {
+		st := []jobs.Step{}
+		if v := r.URL.Query().Get("view"); v != "" {
+			st = append(st, jobs.Step{Op: "camera", View: v})
+		}
+		submit(w, jobs.Job{Title: "screenshot", Steps: append(st, jobs.Step{Op: "screenshot"})})
+	})
+	mux.HandleFunc("/api/survey", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		views := strings.Split(q.Get("views"), ",")
+		if q.Get("views") == "" {
+			views = nil
+		}
+		submit(w, jobs.Job{Title: "survey", Steps: []jobs.Step{{Op: "survey", Line: q.Get("line"), From: num(r, "from"), To: num(r, "to"),
+			Every: num(r, "every"), Speed: num(r, "speed"), Views: views}}})
+	})
+	mux.HandleFunc("/api/stop", func(w http.ResponseWriter, r *http.Request) { s.Jobs.Stop(); writeJSON(w, map[string]any{"ok": true}) })
+	mux.HandleFunc("/api/jobs", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			var j jobs.Job
+			if err := json.NewDecoder(r.Body).Decode(&j); err != nil {
+				writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
+				return
+			}
+			submit(w, j)
+			return
+		}
+		writeJSON(w, map[string]any{"current": s.Jobs.Current(), "recent": s.Jobs.Recent(20)})
+	})
+	mux.Handle("/jobs/", http.StripPrefix("/jobs/", http.FileServer(http.Dir(filepath.Join(s.Jobs.Dir, "done")))))
+	mux.HandleFunc("/api/controls", func(w http.ResponseWriter, r *http.Request) {
+		c, err := s.Sim.Controls()
+		writeJSON(w, map[string]any{"controls": c, "error": errStr(err)})
+	})
+	// ---- the user's own photos (JPEG with GPS) in data\photos
+	photoDir := filepath.Join(s.Base, "data", "photos")
+	os.MkdirAll(photoDir, 0o755)
+	mux.HandleFunc("/api/photos", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, photos.List(photoDir)) })
+	mux.Handle("/userphotos/", http.StripPrefix("/userphotos/", http.FileServer(http.Dir(photoDir))))
 	return mux
+}
+
+func errStr(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
 }
