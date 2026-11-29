@@ -130,7 +130,7 @@ async function poll() {
   try { d = await (await fetch('/api/state')).json(); } catch (e) { document.getElementById('st').textContent = t('status.offline'); return; }
   const v = d.view;
   document.getElementById('update').hidden = !d.update;
-  showDrive(d.drive, d.job, d.pos);
+  try { showDrive(d.drive, d.job, d.pos); } catch (e) { console.error(e); }
   if (d.reports !== nRep) { nRep = d.reports; loadReports(); }
   const st = document.getElementById('st');
   if (!v.ok) { st.textContent = t('status.nodata'); return; }
@@ -284,10 +284,10 @@ function showDrive(d, job, pos) {
   $('dstatus').textContent = s;
   $('dstatus').classList.toggle('err', !!d.error);
   $('jobcur').textContent = job ? (job.title || job.id) + ': ' + t('jobs.status.' + job.status) + ', ' + t('jobs.step') + ' ' + job.step + '/' + job.steps +
-    (job.log.length ? ' – ' + job.log[job.log.length - 1] : '') : '';
+    ((job.log || []).length ? ' – ' + job.log[job.log.length - 1] : '') : '';
   $('sstatus').textContent = job ? $('jobcur').textContent + (d.active ? ' · ' + s : '') : (lastJobErr || '');
   $('sstatus').classList.toggle('err', !job && !!lastJobErr);
-  const sig = job ? job.id + job.step + job.shots.length : 'none';
+  const sig = job ? job.id + job.step + (job.shots || []).length : 'none';
   if (sig !== lastJobSig) { lastJobSig = sig; loadJobs(); }
 }
 let lastJobErr = '';

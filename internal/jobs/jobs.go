@@ -143,8 +143,8 @@ func (r *Runner) Current() *Result {
 		return nil
 	}
 	c := *r.current
-	c.Log = append([]string(nil), c.Log...)
-	c.Shots = append([]Shot(nil), c.Shots...)
+	c.Log = append([]string{}, c.Log...)   // never nil: the UI expects arrays, not null
+	c.Shots = append([]Shot{}, c.Shots...)
 	return &c
 }
 
