@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"image"
 	"image/jpeg"
+	"image/png"
 	"math"
 	"os"
 	"path/filepath"
@@ -41,6 +42,9 @@ type Step struct {
 	Every   float64  `json:"every,omitempty"`   // survey: metres between stops (default 200)
 	Views   []string `json:"views,omitempty"`   // survey: camera views per stop (default cab)
 	Control string   `json:"control,omitempty"` // set
+	Window  string   `json:"window,omitempty"`  // screenshot: title prefix of another window, e.g. "RailScope"
+	Size    []int    `json:"size,omitempty"`    // screenshot: resize that window to [width, height] first
+	UI      map[string]any `json:"ui,omitempty"` // map: view, base, compare, ratio, layers, open, follow, stop
 	Value   float64  `json:"value,omitempty"`   // set
 }
 
@@ -101,6 +105,7 @@ type Runner struct {
 	Driver *drive.Driver
 	Camera Camera
 	Report Reporter
+	UI     func(map[string]any) // hands a view command to the user interface (op "map")
 
 	mu      sync.Mutex
 	current *Result
@@ -268,7 +273,25 @@ func (r *Runner) step(ctx context.Context, res *Result, dir string, s Step) erro
 	case "camera":
 		return r.camera(ctx, s.View)
 	case "screenshot":
+		if s.Window != "" {
+			return r.windowShot(res, dir, s)
+		}
 		return r.shot(res, dir, s.Name, "", s.Screen)
+	case "map":
+		if r.UI == nil {
+			return errors.New("no user interface")
+		}
+		r.UI(s.UI)
+		wait := s.Seconds
+		if wait <= 0 {
+			wait = 4 // tiles need a moment
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Duration(wait * float64(time.Second))):
+		}
+		return nil
 	case "report":
 		if r.Report == nil {
 			return errors.New("reports not available")
@@ -386,5 +409,38 @@ func (r *Runner) survey(ctx context.Context, res *Result, dir string, s Step) er
 			r.camera(ctx, "cab")
 		}
 	}
+	return nil
+}
+
+// windowShot captures another window (e.g. RailScope itself for documentation pictures).
+func (r *Runner) windowShot(res *Result, dir string, s Step) error {
+	h := winapi.FindWindow([]string{s.Window})
+	if h == 0 {
+		return fmt.Errorf("window %q not found", s.Window)
+	}
+	if len(s.Size) == 2 {
+		winapi.Resize(h, s.Size[0], s.Size[1])
+	}
+	winapi.Activate(h)
+	time.Sleep(500 * time.Millisecond)
+	img, err := winapi.CaptureWindow(h)
+	if err != nil {
+		return fmt.Errorf("screenshot: %v", err)
+	}
+	name := s.Name
+	if name == "" {
+		name = fmt.Sprintf("window_%03d", len(res.Shots)+1)
+	}
+	file := name + ".png"
+	f, err := os.Create(filepath.Join(dir, file))
+	if err != nil {
+		return err
+	}
+	png.Encode(f, img)
+	f.Close()
+	r.mu.Lock()
+	res.Shots = append(res.Shots, Shot{Name: name, File: file, View: "window", Time: now()})
+	r.mu.Unlock()
+	r.logf(res, "window screenshot %s", file)
 	return nil
 }

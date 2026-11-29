@@ -28,10 +28,23 @@ RailScope so steuern. Ergebnisse: `data\jobs\done\<id>\` mit `job.json`, `result
 | `stop` | | stop driving, apply the brake |
 | `wait` | `seconds` | |
 | `camera` | `view` | `cab`, `external`, `rear`, `trackside`, `passenger`, `coupling`, `yard`, `free`, `headout` (keys in `config.json` → `camera.views`) |
-| `screenshot` | `name`, `screen` | capture the simulator window (`screen: true` = whole desktop) |
+| `screenshot` | `name`, `screen`, `window`, `size` | capture the simulator window (`screen: true` = whole desktop; `window: "RailScope"` = another window by title, saved as PNG; `size: [w, h]` resizes that window first) |
+| `map` | `ui`, `seconds` | set the map view in the RailScope window, then wait (default 4 s for the tiles) – see below |
 | `report` | `note` | create a report like the PAUSE key |
 | `set` | `control`, `value` | move a lever of the loco (names: see "Loco controls" in the UI) |
 | `survey` | `line`, `from`, `to`, `every` (m), `speed`, `views` | stop every `every` metres and take a screenshot per view |
+
+`ui` of the `map` step (all fields optional):
+
+```json
+{ "view": [49.2983, 10.5785, 17], "base": "by_dop20", "compare": "osm", "ratio": 0.5, "follow": false,
+  "layers": { "tracks": true, "platforms": true, "orm": false }, "open": ["drive", "survey"], "stop": "Neuendettelsau" }
+```
+
+`base`/`compare`: `osm`, `by_webkarte`, `by_topo`, `by_dop`, `by_dop20`, `by_dop40`, `by_cir`, `by_hist` (`compare: ""` = off).
+`layers`: route layers (`tracks`, `roads`, `buildings`, …), overlays (`orm`, `labels`, `relief`, `contours`, `landuse`),
+`reports`, `trail`, `shots`, `photos`. `open`: panels by prefix (`drive`, `cam`, `survey`, `jobs`, `panel.compare`, `ctl`).
+The same object can be POSTed to `/api/ui`.
 
 `result.json`:
 

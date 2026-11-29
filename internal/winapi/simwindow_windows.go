@@ -19,6 +19,7 @@ var (
 	pGetClientRect       = user32.NewProc("GetClientRect")
 	pClientToScreen      = user32.NewProc("ClientToScreen")
 	pSetForegroundWindow = user32.NewProc("SetForegroundWindow")
+	pSetWindowPos        = user32.NewProc("SetWindowPos")
 	pShowWindow          = user32.NewProc("ShowWindow")
 	pKeybdEvent          = user32.NewProc("keybd_event")
 	pMapVirtualKey       = user32.NewProc("MapVirtualKeyW")
@@ -77,4 +78,13 @@ func CaptureWindow(h uintptr) (*image.RGBA, error) {
 	pt := struct{ X, Y int32 }{}
 	pClientToScreen.Call(h, uintptr(unsafe.Pointer(&pt)))
 	return capture(int(pt.X), int(pt.Y), int(rc.R-rc.L), int(rc.B-rc.T))
+}
+
+// Resize sets the outer size of a window (keeps its position).
+func Resize(h uintptr, w, hgt int) {
+	if h == 0 || w <= 0 || hgt <= 0 {
+		return
+	}
+	pSetWindowPos.Call(h, 0, 0, 0, uintptr(w), uintptr(hgt), 0x0002|0x0004) // SWP_NOMOVE | SWP_NOZORDER
+	time.Sleep(300 * time.Millisecond)
 }

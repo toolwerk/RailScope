@@ -65,6 +65,24 @@ type Server struct {
 	seenMu          sync.Mutex
 	seen            time.Time // last request from the window
 	bye             time.Time // window said goodbye (closed or reloading)
+	uiMu            sync.Mutex
+	ui              []map[string]any // view commands for the user interface (jobs, /api/ui)
+}
+
+// PushUI queues a view command for the user interface: view [lat, lon, zoom], base, compare, ratio,
+// layers {name: on}, open [panel prefixes], follow, stop (stop name for the driving automation).
+func (s *Server) PushUI(c map[string]any) {
+	s.uiMu.Lock()
+	s.ui = append(s.ui, c)
+	s.uiMu.Unlock()
+}
+
+func (s *Server) popUI() []map[string]any {
+	s.uiMu.Lock()
+	defer s.uiMu.Unlock()
+	c := s.ui
+	s.ui = nil
+	return c
 }
 
 // Idle reports whether the window has gone: it said goodbye and did not come back
@@ -182,6 +200,15 @@ func (s *Server) Handler() http.Handler {
 			go func() { time.Sleep(300 * time.Millisecond); os.Exit(0) }()
 		}
 	})
+	mux.HandleFunc("/api/ui", func(w http.ResponseWriter, r *http.Request) {
+		var c map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&c); err != nil {
+			writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		s.PushUI(c)
+		writeJSON(w, map[string]any{"ok": true})
+	})
 	mux.HandleFunc("/api/quit", func(w http.ResponseWriter, r *http.Request) { // a newer RailScope takes over
 		writeJSON(w, map[string]any{"ok": true})
 		log.Println("newer version started, quitting")
@@ -203,7 +230,7 @@ func (s *Server) Handler() http.Handler {
 		}
 		upd := s.UpdateAvailable != nil && s.UpdateAvailable()
 		writeJSON(w, map[string]any{"view": v, "pos": pos, "update": upd, "reports": len(s.Reports.List()), "sim": s.Sim.ID(),
-			"drive": s.Driver.Status(), "job": s.Jobs.Current()})
+			"drive": s.Driver.Status(), "job": s.Jobs.Current(), "ui": s.popUI()})
 	})
 	mux.HandleFunc("/api/config", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()

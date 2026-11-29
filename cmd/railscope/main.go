@@ -112,7 +112,7 @@ func main() {
 		cam = *cfg.Camera
 	}
 	srv.Jobs = &jobs.Runner{Dir: filepath.Join(*base, "data", "jobs"), Sim: s, Route: srv.Route, Driver: srv.Driver, Camera: cam,
-		Report: func(note string) error { _, err := srv.Report(note); return err }}
+		Report: func(note string) error { _, err := srv.Report(note); return err }, UI: srv.PushUI}
 	go srv.Jobs.Loop(context.Background())
 	if _, err := os.Stat(cfgPath); err != nil {
 		srv.SaveConfig()

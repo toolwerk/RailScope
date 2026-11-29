@@ -131,6 +131,7 @@ async function poll() {
   const v = d.view;
   document.getElementById('update').hidden = !d.update;
   try { showDrive(d.drive, d.job, d.pos); } catch (e) { console.error(e); }
+  for (const c of d.ui || []) try { applyUI(c); } catch (e) { console.error(e); }
   if (d.reports !== nRep) { nRep = d.reports; loadReports(); }
   const st = document.getElementById('st');
   if (!v.ok) { st.textContent = t('status.nodata'); return; }
@@ -369,3 +370,33 @@ for (const [id, field] of [['sfromsel', 'sfrom'], ['stosel', 'sto']]) $(id).onch
   if ($('sline').value !== st.line) { $('sline').value = st.line; $('sline').onchange(); }
   $(field).value = ((st.a + st.b) / 2).toFixed(2);
 };
+
+// view commands from jobs or /api/ui (documentation screenshots, guided checks)
+function applyUI(c) {
+  if (c.follow !== undefined) $('follow').checked = !!c.follow;
+  if (c.view) map.setView([c.view[0], c.view[1]], c.view[2] || map.getZoom());
+  if (c.base && BASES[c.base]) {
+    for (const k in baseInst) if (map.hasLayer(baseInst[k])) map.removeLayer(baseInst[k]);
+    getBase(c.base).addTo(map);
+  }
+  if (c.compare !== undefined) {
+    if (c.ratio) ratio = c.ratio;
+    $('compare').value = c.compare || '';
+    setCompare(c.compare || '');
+  }
+  if (c.layers) for (const [k, on] of Object.entries(c.layers)) {
+    let l = OVERLAYS[k] ? (overlayInst[k] || (overlayInst[k] = trackLoading(OVERLAYS[k]()))) :
+      ({ reports: repLayer, trail: trail, shots: shotLayer, photos: photoLayer })[k] || (routeId ? routeLayer(k) : null);
+    if (!l) continue;
+    if (on && !map.hasLayer(l)) l.addTo(map);
+    if (!on && map.hasLayer(l)) map.removeLayer(l);
+  }
+  if (c.open) document.querySelectorAll('details').forEach(d => {
+    const key = d.querySelector('summary').dataset.i18n || '';
+    d.open = c.open.some(o => key.startsWith(o));
+  });
+  if (c.stop) {
+    const sel = $('dstopsel'), o = [...sel.options].find(o => o.text.startsWith(c.stop));
+    if (o) { sel.value = o.value; sel.onchange(); }
+  }
+}
