@@ -182,6 +182,11 @@ func (s *Server) Handler() http.Handler {
 			go func() { time.Sleep(300 * time.Millisecond); os.Exit(0) }()
 		}
 	})
+	mux.HandleFunc("/api/quit", func(w http.ResponseWriter, r *http.Request) { // a newer RailScope takes over
+		writeJSON(w, map[string]any{"ok": true})
+		log.Println("newer version started, quitting")
+		go func() { time.Sleep(300 * time.Millisecond); os.Exit(0) }()
+	})
 	mux.HandleFunc("/api/bye", func(w http.ResponseWriter, r *http.Request) {
 		s.seenMu.Lock()
 		s.bye = time.Now()

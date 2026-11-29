@@ -37,11 +37,12 @@ func main() {
 	port := flag.Int("port", 0, "port (overrides config)")
 	noBrowser := flag.Bool("nobrowser", false, "do not open the browser")
 	restarted := flag.Bool("restarted", false, "internal: started by an update, the window is already open")
+	replace := flag.Bool("replace", false, "internal: started by an update at program start, an older instance may still run")
 	flag.Parse()
 	log.SetFlags(log.Ldate | log.Ltime)
 	winapi.Init()
 	if updateAvailable() && !*noBrowser { // started by the user while an update is waiting
-		if applyUpdate(os.Args[1:]...) == nil {
+		if applyUpdate(append(os.Args[1:], "-replace")...) == nil {
 			return
 		}
 	}
@@ -141,8 +142,13 @@ func main() {
 	profile := filepath.Join(*base, "data", "window")
 	var ln net.Listener
 	for i := 0; i < 20; i++ { // after an update the old instance may still hold the port for a moment
-		if ln, err = net.Listen("tcp", addr); err == nil || !*restarted {
+		if ln, err = net.Listen("tcp", addr); err == nil || !(*restarted || *replace) {
 			break
+		}
+		if *replace && i == 0 { // an older RailScope is still running: ask it to make room for the new version
+			if r, e := http.Get(url + "api/quit"); e == nil {
+				r.Body.Close()
+			}
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
